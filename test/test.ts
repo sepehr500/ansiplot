@@ -6,10 +6,12 @@
 import assert from "node:assert/strict";
 import { compileStreamingJsx, computeScope } from "../src/core/compiler.ts";
 import { evalExpr, type Scope } from "../src/core/expr.ts";
+import { computeKittyRows, detectKittySupport, encodeKittyImage, svgToPng } from "../src/core/kitty.ts";
 import { renderCompiledToLines, renderJsx } from "../src/core/layout.ts";
 import { getThemePalette } from "../src/core/style.ts";
 import { stripAnsi, truncateToWidth, visibleWidth, wrapText } from "../src/core/text.ts";
 import { GALLERY } from "../src/gallery.ts";
+import { renderJsxToHdSvg } from "../src/plot/hd-svg.ts";
 import {
 	createBandScale,
 	createColorScale,
@@ -165,12 +167,28 @@ for (const item of GALLERY) {
 	assert.equal(state.showBand, false);
 }
 
-// 6. Verify light theme palette works cleanly too
+// 6. Verify light theme palette, True HD Vector SVG, and Kitty Graphics protocol encoding
 {
 	const res = renderJsx(GALLERY[0]!.jsx, { width: 76, theme: { appearance: "light" } });
 	assert.ok(res.lines.length >= 10);
+
+	for (const item of GALLERY) {
+		const hdSvg = renderJsxToHdSvg(item.jsx, { width: 680 });
+		assert.ok(hdSvg.startsWith("<svg") && hdSvg.includes("</svg>"), `HD SVG failed for "${item.id}"`);
+	}
+
+	assert.equal(detectKittySupport({ TERM_PROGRAM: "ghostty" }), true);
+	assert.equal(detectKittySupport({ TERM_PROGRAM: "Apple_Terminal" }), false);
+	const sampleHdSvg = renderJsxToHdSvg(GALLERY[0]!.jsx, { width: 640 });
+	const samplePng = svgToPng(sampleHdSvg, { scale: 2 });
+	if (samplePng) {
+		assert.ok(samplePng.width >= 640 && samplePng.height > 100);
+		const kittySeq = encodeKittyImage(samplePng.data, { cols: 76, rows: computeKittyRows(samplePng.width, samplePng.height, 76) });
+		assert.ok(kittySeq.startsWith("\x1b_Ga=T,f=100,t=d,q=2,c=76,r="));
+		assert.ok(kittySeq.endsWith("\x1b\\"));
+	}
 }
 
 console.log(
-	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, interactive state, SVG export, light/dark themes)!`,
+	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, interactive state, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
 );

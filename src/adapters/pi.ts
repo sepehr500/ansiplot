@@ -7,13 +7,15 @@
  */
 
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { colorToHex, Container, Key, matchesKey, truncateToWidth, type Component } from "@earendil-works/pi-tui";
+import { colorToHex, Container, getCapabilities, Image, Key, matchesKey, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { compileStreamingJsx, computeScope } from "../core/compiler.ts";
 import type { Scope, Setters } from "../core/expr.ts";
+import { svgToPng } from "../core/kitty.ts";
 import { renderCompiledToLines, type InteractiveControl } from "../core/layout.ts";
 import type { ThemeInput } from "../core/style.ts";
 import { GALLERY } from "../gallery.ts";
+import { renderJsxToHdSvg } from "../plot/hd-svg.ts";
 
 const safeThemeHex = (theme: Theme | undefined, token: string): string | undefined => {
 	const colors = theme?.colors as unknown as Record<string, unknown> | undefined;
@@ -58,6 +60,7 @@ interface UiEntry {
 	id: string;
 	title?: string;
 	jsx: string;
+	hd?: boolean;
 	state: Scope;
 }
 
@@ -65,7 +68,34 @@ interface UiDetails {
 	id: string;
 	title?: string;
 	jsx: string;
+	hd?: boolean;
 }
+
+const renderHdKittyComponent = (
+	jsx: string,
+	stateStore: Scope,
+	theme: Theme,
+	width: number,
+): string[] | null => {
+	if (!getCapabilities().images) return null;
+	const maxCols = Math.max(40, Math.min(width - 2, 78));
+	const svg = renderJsxToHdSvg(jsx, {
+		width: Math.round(maxCols * 9),
+		theme: piThemeToInput(theme),
+		stateOverrides: stateStore,
+	});
+	const png = svgToPng(svg, { scale: 2 });
+	if (!png) return null;
+	const b64 = Buffer.from(png.data.buffer, png.data.byteOffset, png.data.byteLength).toString("base64");
+	const img = new Image(
+		b64,
+		"image/png",
+		{ fallbackColor: (s) => theme.fg("dim", s) },
+		{ maxWidthCells: maxCols, maxHeightCells: 32 },
+		{ widthPx: png.width, heightPx: png.height },
+	);
+	return img.render(width);
+};
 
 const DEMOS: Record<string, { title: string; jsx: string }> = {
 	weather: {
@@ -265,6 +295,7 @@ Available primitives inside \`jsx\`:
   - Prefer \`<Card>\` (auto subtle \`surface\` fill + muted \`border\` + clean 2-cell horizontal padding) over loud colored wireframe boxes.
   - **Restraint:** 85% of the UI should be neutral \`text\` + \`muted\`/\`dim\` + quiet \`border\`. Use **at most 1 accent color** (plus \`success\`/\`error\` only for actual semantic deltas). Avoid neon rainbow colors, Atari block text, or nested borders inside borders.
   - **Compact density (1 row ≈ 24px):** Default width is capped to ~72 cells. Use \`flexDirection="row" justifyContent="space-between"\` for crisp key-value rows, \`paddingY={0}\`, and selective \`marginTop={1}\` instead of blanket \`gap={1}\`.
+- **HD Kitty Graphics mode (Retina vector \`<Plot>\`):** Pass \`hd: true\` to \`ui({ jsx, hd: true })\` when high-DPI anti-aliased precision helps (smooth curves, translucent confidence ribbons, rounded bars, gradient colorbars). Streams in ANSI while tokens arrive, upgrades to Retina HD Kitty Graphics when settled in Ghostty/Herdr/Kitty/WezTerm, and auto-falls back to ANSI elsewhere. Press \`g\` inside \`/ui\` or \`/ui gallery\` to toggle ANSI ↔ HD Kitty live.
 - **Interactive state (playable via \`/ui\` or \`Alt+U\`):** Put \`const [x, setX] = useState(init)\` and derived \`const y = ...\` lines at the top before JSX, then use \`<Slider label="..." value={x} min={0} max={100} step={1} onChange={setX} />\`, \`<Button onClick={() => setX(x + 1)}>...</Button>\`, \`<Checkbox label="..." checked={b} onChange={setB} />\`, \`<Switch />\`, \`<Tabs value={t} onChange={setT}><Tab value="a" label="A">...</Tab></Tabs>\`.
 `.trim();
 
@@ -285,14 +316,17 @@ class InkUiComponent implements Component {
 	private stateStore: Scope = {};
 	private streaming = false;
 	private expanded = false;
+	private hd = false;
 	private theme?: Theme;
 	private id = "ui";
 
-	update(opts: { id: string; jsx: string; stateStore: Scope; streaming: boolean; expanded: boolean; theme: Theme }): void {
+	update(opts: { id: string; jsx: string; stateStore: Scope; streaming: boolean; expanded: boolean; hd?: boolean; theme: Theme }): void {
+		const nextHd = Boolean(opts.hd);
 		const changed =
 			this.jsx !== opts.jsx ||
 			this.streaming !== opts.streaming ||
 			this.expanded !== opts.expanded ||
+			this.hd !== nextHd ||
 			this.theme !== opts.theme ||
 			this.id !== opts.id;
 		this.id = opts.id;
@@ -300,6 +334,7 @@ class InkUiComponent implements Component {
 		this.stateStore = opts.stateStore;
 		this.streaming = opts.streaming;
 		this.expanded = opts.expanded;
+		this.hd = nextHd;
 		this.theme = opts.theme;
 		if (changed) this.invalidate();
 	}
@@ -317,6 +352,15 @@ class InkUiComponent implements Component {
 		if (!this.jsx.trim()) {
 			this.cachedLines = [truncateToWidth(theme.fg("dim", "◆ ui · streaming…"), width)];
 			return this.cachedLines;
+		}
+
+		// When settled and hd=true on a Kitty/iTerm2-capable terminal, render Retina vector HD graphics!
+		if (this.hd && !this.streaming) {
+			const hdLines = renderHdKittyComponent(this.jsx, this.stateStore, theme, width);
+			if (hdLines) {
+				this.cachedLines = hdLines;
+				return hdLines;
+			}
 		}
 
 		const compiled = compileStreamingJsx(this.jsx, this.id);
@@ -399,6 +443,12 @@ export default function (pi: ExtensionAPI) {
 			"Render progressive Ink-style JSX, rudimentary HTML+CSS (Yoga Flexbox), arbitrary Braille/half-block terminal shapes, BigText KPIs, and interactive useState controls inline inside the terminal.",
 		parameters: Type.Object({
 			title: Type.Optional(Type.String({ description: "Optional short title for the UI card" })),
+			hd: Type.Optional(
+				Type.Boolean({
+					description:
+						"When true on a Kitty/Ghostty/WezTerm terminal, upgrades the settled <Plot> to Retina HD vector graphics (streams in ANSI while tokens arrive; auto-falls back to ANSI elsewhere).",
+				}),
+			),
 			jsx: Type.String({
 				description:
 					"Ink JSX or HTML+CSS markup (optionally preceded by `const [x, setX] = useState(init)` and derived `const` lines). Streams progressively as tokens arrive.",
@@ -407,16 +457,17 @@ export default function (pi: ExtensionAPI) {
 		renderShell: "self",
 		async execute(toolCallId, params) {
 			const id = toolCallId || `ui-${Date.now().toString(36)}`;
-			upsertEntry(id, params.jsx, params.title);
+			const entry = upsertEntry(id, params.jsx, params.title);
+			entry.hd = params.hd;
 			const compiled = compileStreamingJsx(params.jsx, id);
 			return {
 				content: [
 					{
 						type: "text",
-						text: `Rendered inline UI${params.title ? ` "${params.title}"` : ""} (${compiled.states.length} reactive state vars).`,
+						text: `Rendered inline UI${params.title ? ` "${params.title}"` : ""}${params.hd ? " [HD]" : ""} (${compiled.states.length} reactive state vars).`,
 					},
 				],
-				details: { id, title: params.title, jsx: params.jsx } satisfies UiDetails,
+				details: { id, title: params.title, jsx: params.jsx, hd: params.hd } satisfies UiDetails,
 			};
 		},
 		renderCall(args, theme, context) {
@@ -435,6 +486,7 @@ export default function (pi: ExtensionAPI) {
 				stateStore: getState(id),
 				streaming: !settled,
 				expanded: Boolean(context.expanded),
+				hd: Boolean(args?.hd),
 				theme,
 			});
 			return comp;
@@ -447,13 +499,15 @@ export default function (pi: ExtensionAPI) {
 					st.settled = true;
 					const callComp = st.callComp as InkUiComponent | undefined;
 					if (callComp) {
-						const id = (result.details as UiDetails | undefined)?.id ?? context.toolCallId ?? "ui";
+						const details = result.details as UiDetails | undefined;
+						const id = details?.id ?? context.toolCallId ?? "ui";
 						callComp.update({
 							id,
 							jsx: context.args.jsx,
 							stateStore: getState(id),
 							streaming: false,
 							expanded,
+							hd: Boolean(details?.hd ?? context.args?.hd),
 							theme,
 						});
 					}
@@ -470,6 +524,7 @@ export default function (pi: ExtensionAPI) {
 				stateStore: getState(id),
 				streaming: false,
 				expanded,
+				hd: Boolean(details?.hd),
 				theme,
 			});
 			return comp;
@@ -494,6 +549,8 @@ export default function (pi: ExtensionAPI) {
 			let itemIdx = initialItems.length - 1;
 			let focusIdx = 0;
 			let showRaw = false;
+			let hdMode = Boolean(initialItems[itemIdx]?.hd);
+			const canHd = Boolean(getCapabilities().images);
 			let controls: InteractiveControl[] = [];
 			let cachedWidth: number | undefined;
 			let cachedLines: string[] | undefined;
@@ -559,11 +616,18 @@ export default function (pi: ExtensionAPI) {
 					const headerTitle = entry.title ?? `UI #${itemIdx + 1}`;
 					const streamBadge = isStreaming
 						? theme.fg("warning", ` · streaming ${Math.round((streamPos / Math.max(1, fullSource.length)) * 100)}% (${compiled.autoClosedCount} auto-closed)`)
-						: "";
+						: hdMode && canHd
+							? theme.fg("success", " · HD Kitty")
+							: "";
 					const nav = initialItems.length > 1 ? theme.fg("dim", ` [${itemIdx + 1}/${initialItems.length}]`) : "";
 					lines.push(truncateToWidth(theme.fg("accent", theme.bold(`◆ ${headerTitle}`)) + nav + streamBadge, width));
 					lines.push("");
-					for (const l of rendered.lines) lines.push(truncateToWidth(l, width));
+					const hdLines = hdMode && canHd && !isStreaming ? renderHdKittyComponent(activeJsx, entry.state, theme, width) : null;
+					if (hdLines) {
+						for (const l of hdLines) lines.push(l);
+					} else {
+						for (const l of rendered.lines) lines.push(truncateToWidth(l, width));
+					}
 
 					if (showRaw) {
 						lines.push("");
@@ -579,6 +643,7 @@ export default function (pi: ExtensionAPI) {
 						controls.some((c) => c.adjust) ? "←/→ scrub" : null,
 						controls.length > 0 ? "Enter/Space act" : null,
 						initialItems.length > 1 ? "[/] switch UI" : null,
+						canHd ? (hdMode ? "g ANSI" : "g HD Kitty") : null,
 						"r raw JSX",
 						"Esc close",
 					]
@@ -597,6 +662,8 @@ export default function (pi: ExtensionAPI) {
 					}
 					if (data === "r" || data === "R") {
 						showRaw = !showRaw;
+					} else if ((data === "g" || data === "G") && canHd) {
+						hdMode = !hdMode;
 					} else if (data === "[" && initialItems.length > 1) {
 						itemIdx = (itemIdx - 1 + initialItems.length) % initialItems.length;
 						focusIdx = 0;

@@ -6,6 +6,16 @@
 export { CellBuffer, type CellStyle } from "./core/buffer.ts";
 export { BrailleGrid, HalfBlockGrid, renderSmoothBar, renderSparklineString } from "./core/canvas.ts";
 export {
+	computeKittyRows,
+	detectKittySupport,
+	encodeKittyImage,
+	readPngDimensions,
+	svgToPng,
+	type KittyEncodeOptions,
+	type PngResult,
+	type RasterizeOptions,
+} from "./core/kitty.ts";
+export {
 	compileStreamingJsx,
 	computeScope,
 	type AstNode,
@@ -28,6 +38,7 @@ export {
 } from "./core/style.ts";
 export { stripAnsi, truncateToWidth, visibleWidth, wrapText } from "./core/text.ts";
 export { GALLERY, type GalleryCategory, type GalleryItem } from "./gallery.ts";
+export { renderJsxToHdSvg, renderPlotHdSvg, type HdSvgOptions } from "./plot/hd-svg.ts";
 export { paintPlot, type PlotMarkInput, type PlotRenderOptions } from "./plot/render.ts";
 export {
 	createBandScale,

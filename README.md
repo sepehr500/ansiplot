@@ -71,13 +71,21 @@ Registers:
 - **`/ui gallery [filter]`** — browse all 20 interactive gallery examples inside Pi
 - **`/ui` / `Alt+U`** — focus sliders, tabs, switches, and inspect raw JSX (`r`)
 
-### CLI Gallery
+### CLI Gallery (ANSI & Retina HD Kitty Graphics)
 
 ```bash
-npx ansiplot --list                     # List all 20 gallery archetypes
-npx ansiplot --filter box               # Print matching truecolor charts to stdout
-npx ansiplot --export ./docs            # Regenerate SVGs + GALLERY.md
+npx ansiplot --list                     # List all 23 gallery archetypes
+npx ansiplot --filter box               # Print matching truecolor ANSI charts to stdout
+npx ansiplot --kitty --filter band      # Render Retina HD Kitty Graphics in Ghostty / Kitty / WezTerm
+npx ansiplot --export ./docs            # Regenerate ANSI SVGs + GALLERY.md
+npx ansiplot --hd --export ./docs-hd    # Export True HD Vector SVGs (smooth paths, gradients)
 ```
+
+### Dual Rendering Modes: ANSI Streaming + Retina HD Kitty
+
+Write `<Plot>` JSX **once** — render it two ways:
+- **ANSI / Unicode mode (default):** Instant token-by-token streaming in *every* terminal, SSH session, CI log, and tmux pane (`renderJsx`).
+- **HD Vector / Kitty Graphics mode:** Compiles the exact same `<Plot>` JSX into Retina anti-aliased vector SVG (`renderJsxToHdSvg`) → PNG (`svgToPng`) → Kitty Graphics Protocol (`encodeKittyImage`), natively supported in **Ghostty / Herdr / Kitty / WezTerm**. In Pi, pass `hd: true` or press **`g`** inside `/ui` or `/ui gallery` to toggle live between ANSI and HD Kitty.
 
 ---
 
