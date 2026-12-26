@@ -381,12 +381,20 @@ export const renderCompiledToLines = (
 						return typeof c === "string" && !resolveColor(c, palette);
 					}));
 
+			const isContinuousColor =
+				!legendExplicitlyOff &&
+				(typeof cObj.scheme === "string" ||
+					cObj.type === "linear" ||
+					cObj.type === "diverging" ||
+					cObj.type === "sequential" ||
+					childMarks.some((m) => m.tag === "Cell"));
+
 			const chromeRows =
 				(hasTitle ? 1 : 0) +
-				(hasColorChannel ? 1 : 0) +
+				(hasColorChannel ? (isContinuousColor ? 2 : 1) : 0) +
 				(hasYLabel ? 1 : 0) +
 				(hasFx ? 1 : 0) +
-				(showXAxis ? 2 : 0) +
+				(showXAxis ? (childMarks.some((m) => m.tag === "Cell") ? 1 : 2) : 0) +
 				(hasXLabel ? 1 : 0);
 
 			let uniqY = 0;

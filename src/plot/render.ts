@@ -825,11 +825,14 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			const rampW = Math.min(16, Math.max(6, ox + width - lx - hiLbl.length - 2));
 			for (let i = 0; i < rampW; i++) {
 				const t = rampW <= 1 ? 1 : i / (rampW - 1);
-				buf.setCell(lx + i, curY, "█", { fg: colorScale.ramp(t), bg: bgHex });
+				// Sleek half-height ramp (`▄`) so the colorbar reads unmistakably as a legend, never a data row!
+				buf.setCell(lx + i, curY, "▄", { fg: colorScale.ramp(t), bg: bgHex });
 			}
 			lx += rampW;
 			buf.drawText(lx, curY, hiLbl.length + 1, ` ${hiLbl}`, { fg: palette.dim, bg: bgHex });
 			curY++;
+			// Leave 1 clean breathing row between a colorbar ramp and the top data row / Y-axis!
+			if (oy + height - curY >= 4) curY++;
 		} else if (prepared.some((m) => typeof m.props.name === "string")) {
 			for (const m of prepared) {
 				const name = typeof m.props.name === "string" ? m.props.name : undefined;
@@ -862,9 +865,10 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 	}
 
 	// Reserve bottom rows for X-axis rule + ticks + optional X label
+	const isCellPlot = prepared.some((m) => m.tag === "Cell");
 	const xLabelRows = showXAxis && xAxisTitle ? 1 : 0;
 	const xTickRows = showXAxis ? 1 : 0;
-	const xRuleRows = showXAxis ? 1 : 0;
+	const xRuleRows = showXAxis && !isCellPlot ? 1 : 0;
 	const bottomReserve = xRuleRows + xTickRows + xLabelRows;
 	const availH = Math.max(3, oy + height - curY - bottomReserve);
 
@@ -873,7 +877,6 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 	const fyGap = hasFy ? 1 : 0;
 	const panelH = Math.max(3, Math.floor((availH - (fyValues.length - 1) * fyGap - fyValues.length * fyHeaderH) / fyValues.length));
 
-	const isCellPlot = prepared.some((m) => m.tag === "Cell");
 	const defaultYBandPad = isCellPlot ? 0 : 0.15;
 
 	// Probe Y scale ticks to compute exact left gutter width
@@ -935,11 +938,12 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			}
 
 			// Build panel-local X & Y scales (all sharing identical domains!)
+			const defaultXBandPad = isCellPlot ? 0.04 : 0.15;
 			const xScale: PositionScale =
 				xKind === "categorical"
 					? xCfg.type === "point" || (!requireXBand && prepared.every((m) => m.tag === "Dot" || m.tag === "LineY" || m.tag === "Line" || m.tag === "AreaY"))
 						? createPointScale(xCatDomain, [pX, pX + pW - 1], { padding: xCfg.padding ?? 0.2, align: xCfg.align, reverse: xCfg.reverse })
-						: createBandScale(xCatDomain, [pX, pX + pW], { padding: xCfg.padding ?? 0.15, paddingInner: xCfg.paddingInner, paddingOuter: xCfg.paddingOuter, align: xCfg.align, reverse: xCfg.reverse })
+						: createBandScale(xCatDomain, [pX, pX + pW], { padding: xCfg.padding ?? defaultXBandPad, paddingInner: xCfg.paddingInner, paddingOuter: xCfg.paddingOuter, align: xCfg.align, reverse: xCfg.reverse })
 					: createContinuousScale(xNumExtent, [pX, pX + pW - 1], {
 							type: (xCfg.type as "linear" | "log" | "symlog") ?? "linear",
 							nice: xCfg.nice ?? true,
@@ -1033,8 +1037,10 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			if (showYAxis && fxIdx === 0) {
 				const axisCol = pX - 1;
 				const usedRows = new Set<number>();
-				for (let r = pY; r < pY + pH; r++) {
-					buf.setCell(axisCol, r, "│", { fg: palette.border, bg: bgHex });
+				if (!isCellPlot) {
+					for (let r = pY; r < pY + pH; r++) {
+						buf.setCell(axisCol, r, "│", { fg: palette.border, bg: bgHex });
+					}
 				}
 				for (let i = 0; i < yTickVals.length; i++) {
 					const pos = scalePos(yScale, yTickVals[i]);
@@ -1056,13 +1062,15 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			const drawBottomHere = showXAxis && fyIdx === fyValues.length - 1;
 			if (drawBottomHere) {
 				const ruleY = pY + pH;
-				if (showYAxis && fxIdx === 0) {
-					buf.setCell(pX - 1, ruleY, "└", { fg: palette.border, bg: bgHex });
+				if (!isCellPlot) {
+					if (showYAxis && fxIdx === 0) {
+						buf.setCell(pX - 1, ruleY, "└", { fg: palette.border, bg: bgHex });
+					}
+					buf.drawText(pX, ruleY, pW, "─".repeat(pW), { fg: palette.border, bg: bgHex });
 				}
-				buf.drawText(pX, ruleY, pW, "─".repeat(pW), { fg: palette.border, bg: bgHex });
 
 				// Place X tick labels with greedy anti-collision
-				const labelY = ruleY + 1;
+				const labelY = isCellPlot ? ruleY : ruleY + 1;
 				let lastEnd = -Infinity;
 				for (let i = 0; i < xTickVals.length; i++) {
 					const pos = scalePos(xScale, xTickVals[i]);
@@ -1187,7 +1195,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						if (showVal && cw >= 2 && fills[i] !== undefined) {
 							const txt = formatSingleValue(fills[i]);
 							if (visibleWidth(txt) <= cw) {
-								const tx = x0 + Math.floor((cw - visibleWidth(txt)) / 2);
+								const tx = x0 + Math.round((cw - visibleWidth(txt)) / 2);
 								const ty = by.center;
 								buf.drawText(tx, ty, cw, txt, { fg: contrastTextOn(color), bg: color });
 							}
