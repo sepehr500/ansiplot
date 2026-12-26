@@ -176,11 +176,13 @@ export const tickIncrement = (start: number, stop: number, count: number): numbe
 
 export const tickStep = (start: number, stop: number, count: number): number => {
 	const raw = Math.abs(stop - start) / Math.max(1, count);
-	if (!Number.isFinite(raw) || raw === 0) return 1;
+	if (!Number.isFinite(raw) || raw <= 0) return 1;
 	const mag = 10 ** Math.floor(Math.log10(raw));
+	if (!Number.isFinite(mag) || mag <= 0) return raw;
 	const norm = raw / mag;
 	const factor = norm >= e10 ? 10 : norm >= e5 ? 5 : norm >= e2 ? 2 : 1;
-	return factor * mag;
+	const step = factor * mag;
+	return Number.isFinite(step) && step > 0 ? step : raw;
 };
 
 export const niceDomain = (min: number, max: number, count = 5): [number, number] => {
@@ -196,10 +198,12 @@ export const niceDomain = (min: number, max: number, count = 5): [number, number
 	let step = tickStep(lo, hi, Math.max(2, count));
 	const nLo = Math.floor(lo / step) * step;
 	const nHi = Math.ceil(hi / step) * step;
+	if (!Number.isFinite(nLo) || !Number.isFinite(nHi)) return [min, max];
 	// Recompute once in case rounding expanded the span
 	step = tickStep(nLo, nHi, Math.max(2, count));
 	const fLo = Math.floor(lo / step) * step;
 	const fHi = Math.ceil(hi / step) * step;
+	if (!Number.isFinite(fLo) || !Number.isFinite(fHi)) return [min, max];
 	return reversed ? [fHi, fLo] : [fLo, fHi];
 };
 
@@ -212,10 +216,14 @@ export const generateLinearTicks = (d0: number, d1: number, count = 5): number[]
 	const step = tickStep(lo, hi, Math.max(2, count));
 	const start = Math.ceil(lo / step - 1e-9);
 	const stop = Math.floor(hi / step + 1e-9);
+	if (!Number.isFinite(start) || !Number.isFinite(stop) || stop - start > 1000) {
+		return reversed ? [hi, lo] : [lo, hi];
+	}
 	const ticks: number[] = [];
 	for (let i = start; i <= stop && ticks.length < 30; i++) {
-		const val = Math.round(i * step * 1e10) / 1e10;
-		ticks.push(Object.is(val, -0) ? 0 : val);
+		const rawVal = i * step;
+		const val = Math.abs(rawVal) >= 1e-9 ? Math.round(rawVal * 1e10) / 1e10 : rawVal;
+		if (Number.isFinite(val)) ticks.push(Object.is(val, -0) ? 0 : val);
 	}
 	if (ticks.length < 2) {
 		ticks.length = 0;

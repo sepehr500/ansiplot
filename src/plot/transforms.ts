@@ -339,11 +339,11 @@ export const computeBoxStats = (category: string, rawValues: number[]): BoxStats
 	return {
 		category,
 		min: sorted[0]!,
-		whiskerLow: inliers[0] ?? q1,
+		whiskerLow: Math.min(q1, inliers[0] ?? q1),
 		q1,
 		median,
 		q3,
-		whiskerHigh: inliers[inliers.length - 1] ?? q3,
+		whiskerHigh: Math.max(q3, inliers[inliers.length - 1] ?? q3),
 		max: sorted[sorted.length - 1]!,
 		outliers,
 		count: sorted.length,

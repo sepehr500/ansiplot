@@ -48,7 +48,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node test/test.ts",
+    "test": "node test/test.ts && node test/properties.ts",
+    "test:properties": "node test/properties.ts",
     "gallery": "node src/cli.ts",
     "docs:gallery": "node src/cli.ts --export docs"
   },
@@ -73,5 +74,8 @@
     "typebox": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.1"
   }
 }
