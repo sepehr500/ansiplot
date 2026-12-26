@@ -18,7 +18,10 @@ import {
 	createPointScale,
 	formatSingleValue,
 	formatTickSet,
+	formatTimeTicks,
+	isTimeSeriesValues,
 	mixHex,
+	parseTimeValue,
 	RADIUS_GLYPHS,
 	SYMBOL_GLYPHS,
 	type BandScale,
@@ -139,6 +142,10 @@ const inferChannelKind = (vals: unknown[]): "numeric" | "categorical" => {
 const scalePos = (scale: PositionScale, v: unknown): number | undefined => {
 	if (v === null || v === undefined) return undefined;
 	if (scale.kind === "continuous") {
+		if (scale.type === "time") {
+			const t = parseTimeValue(v) ?? (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+			return t !== undefined ? scale.apply(t) : undefined;
+		}
 		const n = Number(v);
 		return Number.isFinite(n) ? scale.apply(n) : undefined;
 	}
@@ -352,13 +359,39 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 		const mp = m.props;
 		let rows = mp.data !== undefined ? normalizeRows(mp.data) : plotData;
 
-		// RuleX / RuleY shorthand: <RuleY y={0} /> or <RuleY data={[0, 10]} />
-		if (tag === "RuleY" && rows.length === 0 && mp.y !== undefined) {
+		const isLiteralCoord = (v: unknown): boolean => {
+			if (typeof v === "number") return true;
+			if (typeof v === "string" && parseTimeValue(v) !== undefined) {
+				return !rows.some((r) => Object.prototype.hasOwnProperty.call(r, v));
+			}
+			return false;
+		};
+
+		// RuleX / RuleY / Rect / TextMark literal-coordinate shorthand:
+		// e.g. <RuleY y={0} />, <RuleX x="2026-03-15" />, <Rect x1="2026-03-01" x2="2026-03-20" tint />, <TextMark x="2026-03-15" y={80}>v2</TextMark>
+		let xSpec: unknown = mp.x;
+		let ySpec: unknown = mp.y;
+		let x1Spec: unknown = mp.x1;
+		let x2Spec: unknown = mp.x2;
+		let y1Spec: unknown = mp.y1;
+		let y2Spec: unknown = mp.y2;
+
+		if (tag === "RuleY" && mp.data === undefined && mp.y !== undefined && (rows.length === 0 || isLiteralCoord(mp.y))) {
 			rows = [{ y: mp.y }];
-		} else if (tag === "RuleX" && rows.length === 0 && mp.x !== undefined) {
+			ySpec = "y";
+		} else if (tag === "RuleX" && mp.data === undefined && mp.x !== undefined && (rows.length === 0 || isLiteralCoord(mp.x))) {
 			rows = [{ x: mp.x }];
-		} else if (tag === "TextMark" && rows.length === 0 && (mp.x !== undefined || mp.y !== undefined)) {
+			xSpec = "x";
+		} else if (tag === "Rect" && mp.data === undefined && (isLiteralCoord(mp.x1) || isLiteralCoord(mp.x2) || isLiteralCoord(mp.y1) || isLiteralCoord(mp.y2))) {
+			rows = [{ x1: mp.x1, x2: mp.x2, y1: mp.y1, y2: mp.y2 }];
+			if (mp.x1 !== undefined) x1Spec = "x1";
+			if (mp.x2 !== undefined) x2Spec = "x2";
+			if (mp.y1 !== undefined) y1Spec = "y1";
+			if (mp.y2 !== undefined) y2Spec = "y2";
+		} else if (tag === "TextMark" && mp.data === undefined && (rows.length === 0 || (isLiteralCoord(mp.x) && isLiteralCoord(mp.y)))) {
 			rows = [{ x: mp.x, y: mp.y, text: mp.text ?? m.text ?? "" }];
+			xSpec = "x";
+			ySpec = "y";
 		}
 
 		// Detect color literal vs data channel
@@ -373,12 +406,6 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 		const markFyField = typeof mp.fy === "string" ? mp.fy : fyField;
 
 		// Apply declarative transforms: binX / binY / bin / groupX / groupY
-		let xSpec: unknown = mp.x;
-		let ySpec: unknown = mp.y;
-		let x1Spec: unknown = mp.x1;
-		let x2Spec: unknown = mp.x2;
-		let y1Spec: unknown = mp.y1;
-		let y2Spec: unknown = mp.y2;
 
 		const binCfg = mp.binX ?? mp.binY ?? mp.bin;
 		if (binCfg) {
@@ -680,10 +707,17 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 	if (prepared.length === 0) return;
 
 	// ---------- Determine Scale Types & Domains ----------
+	const xIsTime =
+		xCfg.type === "time" ||
+		(!requireXBand && xCfg.type === undefined && isTimeSeriesValues(xRawValues));
+	const yIsTime =
+		yCfg.type === "time" ||
+		(!requireYBand && yCfg.type === undefined && isTimeSeriesValues(yRawValues));
+
 	const xKind =
 		xCfg.type === "band" || xCfg.type === "point"
 			? "categorical"
-			: xCfg.type === "linear" || xCfg.type === "log" || xCfg.type === "symlog"
+			: xIsTime || xCfg.type === "linear" || xCfg.type === "log" || xCfg.type === "symlog"
 				? "numeric"
 				: requireXBand
 					? "categorical"
@@ -692,7 +726,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 	const yKind =
 		yCfg.type === "band" || yCfg.type === "point"
 			? "categorical"
-			: yCfg.type === "linear" || yCfg.type === "log" || yCfg.type === "symlog"
+			: yIsTime || yCfg.type === "linear" || yCfg.type === "log" || yCfg.type === "symlog"
 				? "numeric"
 				: requireYBand
 					? "categorical"
@@ -749,15 +783,23 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 		yCatDomain = sortOrdinalDomain(yCatDomain, valsByCat, sortYRequest.order, sortYRequest.reduce, sortYRequest.limit);
 	}
 
-	const xNums = xRawValues.filter(isNumVal);
-	const yNums = yRawValues.filter(isNumVal);
+	const toAxisNum = (v: unknown, isTime: boolean): number | undefined => {
+		if (isTime) return parseTimeValue(v) ?? (isNumVal(v) ? v : undefined);
+		return isNumVal(v) ? v : undefined;
+	};
+	const xNums = xRawValues.map((v) => toAxisNum(v, xIsTime)).filter(isNumVal);
+	const yNums = yRawValues.map((v) => toAxisNum(v, yIsTime)).filter(isNumVal);
+	const xDom0 = toAxisNum(xCfg.domain?.[0], xIsTime);
+	const xDom1 = toAxisNum(xCfg.domain?.[1], xIsTime);
+	const yDom0 = toAxisNum(yCfg.domain?.[0], yIsTime);
+	const yDom1 = toAxisNum(yCfg.domain?.[1], yIsTime);
 	const xNumExtent: [number, number] = [
-		isNumVal(xCfg.domain?.[0]) ? xCfg.domain![0] : xNums.length > 0 ? Math.min(...xNums) : 0,
-		isNumVal(xCfg.domain?.[1]) ? xCfg.domain![1] : xNums.length > 0 ? Math.max(...xNums) : 1,
+		xDom0 !== undefined ? xDom0 : xNums.length > 0 ? Math.min(...xNums) : 0,
+		xDom1 !== undefined ? xDom1 : xNums.length > 0 ? Math.max(...xNums) : 1,
 	];
 	const yNumExtent: [number, number] = [
-		isNumVal(yCfg.domain?.[0]) ? yCfg.domain![0] : yNums.length > 0 ? Math.min(...yNums) : 0,
-		isNumVal(yCfg.domain?.[1]) ? yCfg.domain![1] : yNums.length > 0 ? Math.max(...yNums) : 1,
+		yDom0 !== undefined ? yDom0 : yNums.length > 0 ? Math.min(...yNums) : 0,
+		yDom1 !== undefined ? yDom1 : yNums.length > 0 ? Math.max(...yNums) : 1,
 	];
 
 	// Color, R, Symbol scales
@@ -898,7 +940,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 				? createPointScale(yCatDomain, [0, panelH - 1], { padding: yCfg.padding, align: yCfg.align, reverse: yCfg.reverse })
 				: createBandScale(yCatDomain, [0, panelH], { padding: yCfg.padding ?? defaultYBandPad, paddingInner: yCfg.paddingInner, paddingOuter: yCfg.paddingOuter, align: yCfg.align, reverse: yCfg.reverse })
 			: createContinuousScale(yNumExtent, [panelH - 1, 0], {
-					type: (yCfg.type as "linear" | "log" | "symlog") ?? "linear",
+					type: (yCfg.type as "linear" | "log" | "symlog" | "time") ?? (yIsTime ? "time" : "linear"),
 					nice: yCfg.nice ?? true,
 					zero: yCfg.zero ?? preferYZero,
 					reverse: yCfg.reverse,
@@ -914,7 +956,10 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 		: probeYScale.kind === "continuous"
 			? probeYScale.ticks(typeof yCfg.ticks === "number" ? yCfg.ticks : yTickCount)
 			: probeYScale.ticks();
-	const fmtYTicks = formatTickSet(rawYTicks, { prefix: yCfg.prefix, unit: yCfg.unit, percent: yCfg.percent });
+	const fmtYTicks =
+		probeYScale.kind === "continuous" && probeYScale.type === "time"
+			? formatTimeTicks(rawYTicks.map((t) => toAxisNum(t, true) ?? 0))
+			: formatTickSet(rawYTicks, { prefix: yCfg.prefix, unit: yCfg.unit, percent: yCfg.percent });
 
 	const maxYLabelW = showYAxis ? Math.min(Math.floor(width * 0.28), Math.max(2, ...fmtYTicks.map((s) => visibleWidth(s)))) : 0;
 	const leftGutterW = showYAxis ? maxYLabelW + 1 : 0; // +1 space before '│'
@@ -956,7 +1001,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						? createPointScale(xCatDomain, [pX, pX + pW - 1], { padding: xCfg.padding ?? 0.2, align: xCfg.align, reverse: xCfg.reverse })
 						: createBandScale(xCatDomain, [pX, pX + pW], { padding: xCfg.padding ?? defaultXBandPad, paddingInner: xCfg.paddingInner, paddingOuter: xCfg.paddingOuter, align: xCfg.align, reverse: xCfg.reverse })
 					: createContinuousScale(xNumExtent, [pX, pX + pW - 1], {
-							type: (xCfg.type as "linear" | "log" | "symlog") ?? "linear",
+							type: (xCfg.type as "linear" | "log" | "symlog" | "time") ?? (xIsTime ? "time" : "linear"),
 							nice: xCfg.nice ?? true,
 							zero: xCfg.zero ?? preferXZero,
 							reverse: xCfg.reverse,
@@ -975,7 +1020,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						? createPointScale(yCatDomain, [pY, pY + pH - 1], { padding: yCfg.padding, align: yCfg.align, reverse: yCfg.reverse })
 						: createBandScale(yCatDomain, [pY, pY + pH], { padding: yCfg.padding ?? defaultYBandPad, paddingInner: yCfg.paddingInner, paddingOuter: yCfg.paddingOuter, align: yCfg.align, reverse: yCfg.reverse })
 					: createContinuousScale(yNumExtent, [pY + pH - 1, pY], {
-							type: (yCfg.type as "linear" | "log" | "symlog") ?? "linear",
+							type: (yCfg.type as "linear" | "log" | "symlog" | "time") ?? (yIsTime ? "time" : "linear"),
 							nice: yCfg.nice ?? true,
 							zero: yCfg.zero ?? preferYZero,
 							reverse: yCfg.reverse,
@@ -1011,7 +1056,10 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 				: yScale.kind === "continuous"
 					? yScale.ticks(typeof yCfg.ticks === "number" ? yCfg.ticks : yTickCount)
 					: yScale.ticks();
-			const yTickLabels = formatTickSet(yTickVals, { prefix: yCfg.prefix, unit: yCfg.unit, percent: yCfg.percent });
+			const yTickLabels =
+				yScale.kind === "continuous" && yScale.type === "time"
+					? formatTimeTicks(yTickVals.map((t) => toAxisNum(t, true) ?? 0))
+					: formatTickSet(yTickVals, { prefix: yCfg.prefix, unit: yCfg.unit, percent: yCfg.percent });
 
 			const xTickCount = Math.max(2, Math.min(7, Math.floor(pW / 10)));
 			const xTickVals = Array.isArray(xCfg.ticks)
@@ -1019,7 +1067,10 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 				: xScale.kind === "continuous"
 					? xScale.ticks(typeof xCfg.ticks === "number" ? xCfg.ticks : xTickCount)
 					: xScale.ticks();
-			const xTickLabels = formatTickSet(xTickVals, { prefix: xCfg.prefix, unit: xCfg.unit, percent: xCfg.percent });
+			const xTickLabels =
+				xScale.kind === "continuous" && xScale.type === "time"
+					? formatTimeTicks(xTickVals.map((t) => toAxisNum(t, true) ?? 0))
+					: formatTickSet(xTickVals, { prefix: xCfg.prefix, unit: xCfg.unit, percent: xCfg.percent });
 
 			if (drawYGrid) {
 				for (const tv of yTickVals) {
@@ -1386,10 +1437,14 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 							}
 						} else {
 							// Shaded highlight region <Rect x1={...} x2={...} tint />
-							const rx1 = x1s ? Math.round(xBarEdge(Number(x1s[i]))) : pX;
-							const rx2 = x2s ? Math.round(xBarEdge(Number(x2s[i]))) : pX + pW;
-							const ry1 = y1s ? Math.round(yBarEdge(Number(y1s[i]))) : pY + pH;
-							const ry2 = y2s ? Math.round(yBarEdge(Number(y2s[i]))) : pY;
+							const sx1 = x1s ? scalePos(xScale, x1s[i]) : undefined;
+							const sx2 = x2s ? scalePos(xScale, x2s[i]) : undefined;
+							const sy1 = y1s ? scalePos(yScale, y1s[i]) : undefined;
+							const sy2 = y2s ? scalePos(yScale, y2s[i]) : undefined;
+							const rx1 = sx1 !== undefined ? Math.round(sx1) : pX;
+							const rx2 = sx2 !== undefined ? Math.round(sx2) : pX + pW;
+							const ry1 = sy1 !== undefined ? Math.round(sy1) : pY + pH;
+							const ry2 = sy2 !== undefined ? Math.round(sy2) : pY;
 							const tintBg = mixHex(bgHex, color, Number(mp.opacity ?? 0.22));
 							for (let r = Math.max(pY, Math.min(ry1, ry2)); r < Math.min(pY + pH, Math.max(ry1, ry2)); r++) {
 								for (let c = Math.max(pX, Math.min(rx1, rx2)); c < Math.min(pX + pW, Math.max(rx1, rx2)); c++) {
@@ -1901,9 +1956,13 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 				}
 			}
 
-			// Paint deferred Rule annotations on top so curves never overwrite reference labels
+			// Paint deferred Rule annotations on top so curves never overwrite reference labels (preserving any tinted bg underneath!)
 			for (const ann of topAnnotations) {
-				buf.drawText(ann.x, ann.y, Math.max(0, pX + pW - ann.x), ann.text, { fg: ann.fg, bg: bgHex });
+				for (let k = 0; k < ann.text.length && ann.x + k < pX + pW; k++) {
+					const ch = ann.text[k]!;
+					const cellBg = buf.getCell(ann.x + k, ann.y)?.bg ?? bgHex;
+					buf.setCell(ann.x + k, ann.y, ch, { fg: ann.fg, bg: cellBg });
+				}
 			}
 		}
 	}

@@ -5,9 +5,9 @@
 <rect x="14.0" y="31.0" width="616.0" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="48.0" width="616.0" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="65.0" width="616.0" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="82.0" width="486.4" height="17.5" fill="#15222c"/>
-<rect x="500.0" y="82.0" width="24.6" height="17.5" fill="#2a579b"/>
-<rect x="524.3" y="82.0" width="105.6" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="82.0" width="478.3" height="17.5" fill="#15222c"/>
+<rect x="491.9" y="82.0" width="24.6" height="17.5" fill="#2a579b"/>
+<rect x="516.2" y="82.0" width="113.7" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="99.0" width="616.0" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="116.0" width="316.3" height="17.5" fill="#15222c"/>
 <rect x="329.9" y="116.0" width="24.6" height="17.5" fill="#2a579b"/>
@@ -30,10 +30,10 @@
 <rect x="625.0" y="48.0" width="1.1" height="17.3" fill="#4a5050"/>
 <rect x="17.5" y="65.0" width="1.1" height="17.3" fill="#4a5050"/>
 <rect x="82.3" y="65.0" width="1.1" height="17.3" fill="#4a5050"/>
-<rect x="500.0" y="65.0" width="24.6" height="17.6" fill="#2a579b"/>
+<rect x="491.9" y="65.0" width="24.6" height="17.6" fill="#2a579b"/>
 <rect x="625.0" y="65.0" width="1.1" height="17.3" fill="#4a5050"/>
 <rect x="17.5" y="82.0" width="1.1" height="17.3" fill="#4a5050"/>
-<rect x="500.0" y="89.7" width="24.6" height="2.2" fill="#f8fafc"/>
+<rect x="491.9" y="89.7" width="24.6" height="2.2" fill="#f8fafc"/>
 <rect x="625.0" y="82.0" width="1.1" height="17.3" fill="#4a5050"/>
 <rect x="17.5" y="99.0" width="1.1" height="17.3" fill="#4a5050"/>
 <rect x="329.9" y="99.0" width="24.6" height="17.6" fill="#2a579b"/>
@@ -64,17 +64,17 @@
 <g font-family="ui-monospace, 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace" font-size="13.5">
 <text x="38.3" y="44.3" fill="#f5e8c8" font-weight="700" xml:space="preserve">CI Stage Duration Quantiles (s)</text>
 <text x="38.3" y="61.3" fill="#7d8690" xml:space="preserve">100s</text>
-<text x="78.8" y="61.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · · · · · · · · · · · · ·</text>
-<text x="508.1" y="61.3" fill="#b8b3a6" xml:space="preserve">┬</text>
+<text x="78.8" y="61.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · · · · · · · · · · · ·</text>
+<text x="500.0" y="61.3" fill="#b8b3a6" xml:space="preserve">┬</text>
 <text x="516.2" y="61.3" fill="#4a5050" xml:space="preserve">· · · · · ·</text>
 <text x="338.0" y="78.3" fill="#b8b3a6" xml:space="preserve">○</text>
 <text x="46.4" y="95.3" fill="#7d8690" xml:space="preserve">80s</text>
 <text x="78.8" y="95.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · · · · · · · · · · · ·</text>
-<text x="532.4" y="95.3" fill="#4a5050" xml:space="preserve">· · · · ·</text>
+<text x="516.2" y="95.3" fill="#4a5050" xml:space="preserve">· · · · · ·</text>
 <text x="46.4" y="112.3" fill="#7d8690" xml:space="preserve">60s</text>
 <text x="78.8" y="112.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · ·</text>
-<text x="354.2" y="112.3" fill="#4a5050" xml:space="preserve">· · · · · · · · · ·</text>
-<text x="508.1" y="112.3" fill="#b8b3a6" xml:space="preserve">┴</text>
+<text x="354.2" y="112.3" fill="#4a5050" xml:space="preserve">· · · · · · · · ·</text>
+<text x="500.0" y="112.3" fill="#b8b3a6" xml:space="preserve">┴</text>
 <text x="516.2" y="112.3" fill="#4a5050" xml:space="preserve">· · · · · ·</text>
 <text x="176.0" y="129.3" fill="#b8b3a6" xml:space="preserve">○</text>
 <text x="46.4" y="146.3" fill="#7d8690" xml:space="preserve">40s</text>
@@ -92,6 +92,6 @@
 <text x="78.8" y="214.3" fill="#4a5050" xml:space="preserve">└</text>
 <text x="159.8" y="231.3" fill="#7d8690" xml:space="preserve">Lint</text>
 <text x="321.8" y="231.3" fill="#7d8690" xml:space="preserve">Unit</text>
-<text x="500.0" y="231.3" fill="#7d8690" xml:space="preserve">E2E</text>
+<text x="491.9" y="231.3" fill="#7d8690" xml:space="preserve">E2E</text>
 </g>
 </svg>

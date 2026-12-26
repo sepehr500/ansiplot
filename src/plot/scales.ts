@@ -5,10 +5,10 @@
 
 import { resolveColor, type ThemePalette } from "../core/style.ts";
 
-export type ScaleType = "linear" | "log" | "symlog" | "band" | "point" | "categorical" | "sequential" | "diverging";
+export type ScaleType = "linear" | "log" | "symlog" | "time" | "band" | "point" | "categorical" | "sequential" | "diverging";
 
 export interface PositionScaleConfig {
-	type?: "linear" | "log" | "symlog" | "band" | "point";
+	type?: "linear" | "log" | "symlog" | "time" | "band" | "point";
 	domain?: unknown[];
 	nice?: boolean;
 	zero?: boolean;
@@ -41,7 +41,7 @@ export interface ColorScaleConfig {
 
 export interface ContinuousScale {
 	kind: "continuous";
-	type: "linear" | "log" | "symlog";
+	type: "linear" | "log" | "symlog" | "time";
 	domain: [number, number];
 	range: [number, number];
 	clamp: boolean;
@@ -260,7 +260,20 @@ export const formatTickSet = (
 		return scaled.map((n) => String(n));
 	}
 
-	// Compact SI suffixes for large values
+	// Compact SI suffixes for large values (per-value tiering when spanning >= 3 orders of magnitude, e.g. log scales!)
+	const posVals = scaled.map((n) => Math.abs(n)).filter((n) => n > 0);
+	const minPos = posVals.length > 0 ? Math.min(...posVals) : 0;
+	if (maxAbs >= 1_000 && minPos > 0 && maxAbs / minPos >= 1_000) {
+		return scaled.map((n) => {
+			if (n === 0) return `${prefix}0${effUnit}`;
+			const abs = Math.abs(n);
+			if (abs >= 1_000_000_000) return `${prefix}${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B${effUnit}`;
+			if (abs >= 1_000_000) return `${prefix}${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M${effUnit}`;
+			if (abs >= 1_000) return `${prefix}${(n / 1e3).toFixed(1).replace(/\.0$/, "")}k${effUnit}`;
+			const s = Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+			return `${prefix}${s}${effUnit}`;
+		});
+	}
 	if (maxAbs >= 1_000_000) {
 		return scaled.map((n) => {
 			if (n === 0) return `${prefix}0${effUnit}`;
@@ -319,6 +332,133 @@ export const formatSingleValue = (v: unknown, opts: { prefix?: string; unit?: st
 	return `${prefix}${body}${effUnit}`;
 };
 
+// ---------- ISO Date / Time Scale Utilities (UTC-clean, zero deps) ----------
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export const parseTimeValue = (v: unknown): number | undefined => {
+	if (v instanceof Date) {
+		const t = v.getTime();
+		return Number.isFinite(t) ? t : undefined;
+	}
+	if (typeof v === "string") {
+		const s = v.trim();
+		if (!ISO_DATE_RE.test(s)) return undefined;
+		const iso = s.length === 10 ? `${s}T00:00:00Z` : s.includes("T") ? s : s.replace(" ", "T") + (/(Z|[+-]\d{2}:?\d{2})$/.test(s) ? "" : "Z");
+		const t = Date.parse(iso);
+		return Number.isFinite(t) ? t : undefined;
+	}
+	return undefined;
+};
+
+export const isTimeSeriesValues = (vals: unknown[]): boolean => {
+	let defined = 0;
+	let parsed = 0;
+	for (const v of vals) {
+		if (v === null || v === undefined || v === "") continue;
+		defined++;
+		if (parseTimeValue(v) !== undefined) parsed++;
+	}
+	return defined > 0 && parsed / defined >= 0.8;
+};
+
+export const generateTimeTicks = (d0: number, d1: number, count = 5): number[] => {
+	if (!Number.isFinite(d0) || !Number.isFinite(d1)) return [0];
+	if (d0 === d1) return [d0];
+	const reversed = d0 > d1;
+	const lo = reversed ? d1 : d0;
+	const hi = reversed ? d0 : d1;
+	const span = hi - lo;
+	const targetStep = span / Math.max(2, count);
+
+	const MIN = 60_000;
+	const HOUR = 3_600_000;
+	const DAY = 86_400_000;
+	const MONTH = 30.4375 * DAY;
+	const YEAR = 365.25 * DAY;
+
+	const out: number[] = [];
+
+	if (targetStep >= YEAR * 0.75) {
+		const yrStep = Math.max(1, tickStep(0, span / YEAR, count));
+		const startYr = Math.ceil(new Date(lo).getUTCFullYear() / yrStep) * yrStep;
+		const endYr = new Date(hi).getUTCFullYear();
+		for (let y = startYr; y <= endYr; y += yrStep) {
+			const t = Date.UTC(y, 0, 1);
+			if (t >= lo && t <= hi) out.push(t);
+		}
+	} else if (targetStep >= MONTH * 0.75) {
+		const monthSteps = [1, 2, 3, 6];
+		const mStep = monthSteps.find((m) => m * MONTH >= targetStep) ?? 6;
+		const startD = new Date(lo);
+		let y = startD.getUTCFullYear();
+		let m = Math.floor(startD.getUTCMonth() / mStep) * mStep;
+		for (let guard = 0; guard < 120; guard++) {
+			const t = Date.UTC(y, m, 1);
+			if (t > hi) break;
+			if (t >= lo) out.push(t);
+			m += mStep;
+			if (m >= 12) {
+				y += Math.floor(m / 12);
+				m %= 12;
+			}
+		}
+	} else {
+		const fixedSteps = [
+			1 * MIN, 5 * MIN, 15 * MIN, 30 * MIN,
+			1 * HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR,
+			1 * DAY, 2 * DAY, 3 * DAY, 7 * DAY, 14 * DAY,
+		];
+		const step = fixedSteps.find((s) => s >= targetStep) ?? 14 * DAY;
+		const first = Math.ceil(lo / step) * step;
+		for (let t = first; t <= hi + 1; t += step) {
+			out.push(t);
+			if (out.length > 24) break;
+		}
+	}
+
+	if (out.length < 2) {
+		return reversed ? [hi, lo] : [lo, hi];
+	}
+	return reversed ? out.reverse() : out;
+};
+
+export const formatTimeTicks = (ticks: number[]): string[] => {
+	if (ticks.length === 0) return [];
+	const lo = Math.min(...ticks);
+	const hi = Math.max(...ticks);
+	const span = hi - lo;
+	const DAY = 86_400_000;
+	const dates = ticks.map((t) => new Date(t));
+	const multiYear = dates.some((d) => d.getUTCFullYear() !== dates[0]!.getUTCFullYear());
+
+	// Pure year boundaries
+	if (span > 400 * DAY && dates.every((d) => d.getUTCMonth() === 0 && d.getUTCDate() === 1)) {
+		return dates.map((d) => String(d.getUTCFullYear()));
+	}
+	// Monthly ticks (all on the 1st of the month)
+	if (span > 45 * DAY && dates.every((d) => d.getUTCDate() === 1 && d.getUTCHours() === 0)) {
+		return dates.map((d, i) => {
+			const mon = SHORT_MONTHS[d.getUTCMonth()]!;
+			if (multiYear && (i === 0 || d.getUTCMonth() === 0)) {
+				return `${mon} '${String(d.getUTCFullYear()).slice(-2)}`;
+			}
+			return mon;
+		});
+	}
+	// Multi-day ticks
+	if (span >= 2 * DAY) {
+		return dates.map((d) => `${SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`);
+	}
+	// Intra-day ticks (HH:MM)
+	return dates.map((d) => {
+		const hh = String(d.getUTCHours()).padStart(2, "0");
+		const mm = String(d.getUTCMinutes()).padStart(2, "0");
+		return `${hh}:${mm}`;
+	});
+};
+
 // ---------- Scale Constructors ----------
 
 const symlogTransform = (x: number, c: number): number => Math.sign(x) * Math.log1p(Math.abs(x / c));
@@ -328,7 +468,7 @@ export const createContinuousScale = (
 	domainInput: [number, number],
 	range: [number, number],
 	opts: {
-		type?: "linear" | "log" | "symlog";
+		type?: "linear" | "log" | "symlog" | "time";
 		nice?: boolean;
 		zero?: boolean;
 		reverse?: boolean;
@@ -349,13 +489,15 @@ export const createContinuousScale = (
 	if (!Number.isFinite(d0)) d0 = 0;
 	if (!Number.isFinite(d1)) d1 = 1;
 
-	if (opts.zero && type !== "log") {
+	if (opts.zero && type !== "log" && type !== "time") {
 		if (d0 > 0) d0 = 0;
 		if (d1 < 0) d1 = 0;
 	}
 	if (type === "log") {
 		d0 = Math.max(1e-6, d0);
 		d1 = Math.max(d0 * 1.1, d1);
+	} else if (type === "time") {
+		// Keep exact data bounds for calendar time series
 	} else if (opts.nice !== false) {
 		[d0, d1] = niceDomain(d0, d1, opts.tickCount ?? 5);
 		if (opts.zero) {
@@ -395,6 +537,7 @@ export const createContinuousScale = (
 
 	const ticks = (count = opts.tickCount ?? 5): number[] => {
 		if (type === "log") return generateLogTicks(d0, d1, base);
+		if (type === "time") return generateTimeTicks(d0, d1, count);
 		return generateLinearTicks(d0, d1, count);
 	};
 
@@ -455,12 +598,17 @@ export const createBandScale = (
 			}
 		} else {
 			// Spacious proportional allocation (e.g. wide X-axis columns)
-			// Guarantee uniform bar width AND at least a 1-cell gap between adjacent bands when padInner > 0!
-			const maxSpan = padInner > 0 && step >= 2 ? Math.max(1, Math.floor(step) - 1) : Math.max(1, Math.round(step));
+			// Use exact integer width + exact integer step so every band AND every gap is 100% uniform (zero jitter gaps)!
+			const minGap = padInner > 0 && step >= 2 ? 1 : 0;
+			const maxSpan = Math.max(1, Math.floor(step) - minGap);
 			const uniformSpan = Math.max(1, Math.min(maxSpan, Math.round(bandwidth)));
+			const intStep = n > 1 ? Math.max(uniformSpan + minGap, Math.floor((totalCells - uniformSpan) / (n - 1))) : uniformSpan;
+			// Cap intStep near the requested proportional step so outer padding stays faithful when padOuter is large
+			const cappedStep = Math.max(uniformSpan + minGap, Math.min(intStep, Math.round(step)));
+			const used = uniformSpan + cappedStep * Math.max(0, n - 1);
+			const offset = Math.max(0, Math.floor((totalCells - used) * align));
 			for (let i = 0; i < n; i++) {
-				const rawStart = start + i * step;
-				const st = Math.max(rMin, Math.min(rMin + totalCells - 1, Math.round(rawStart)));
+				const st = Math.max(rMin, Math.min(rMin + totalCells - 1, rMin + offset + i * cappedStep));
 				const sp = Math.max(1, Math.min(uniformSpan, rMin + totalCells - st));
 				cellMap.set(domain[i]!, { start: st, span: sp, center: st + Math.floor((sp - 1) / 2) });
 			}

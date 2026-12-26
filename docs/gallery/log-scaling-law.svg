@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="644" height="266" viewBox="0 0 644 266">
+<rect width="100%" height="100%" rx="10" fill="#0e141b"/>
+<g>
+<rect x="14.0" y="14.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="31.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="48.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="65.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="82.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="99.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="116.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="133.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="150.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="167.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="184.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="201.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="218.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="235.0" width="616.0" height="17.5" fill="#15222c"/>
+<path d="M 22.1 22.8 L 21.6 22.8 Q 18.1 22.8 18.1 26.3 L 18.1 31.0" fill="none" stroke="#4a5050" stroke-width="1.1"/>
+<rect x="22.1" y="22.3" width="599.7" height="1.1" fill="#4a5050"/>
+<path d="M 621.5 22.8 L 622.0 22.8 Q 625.5 22.8 625.5 26.3 L 625.5 31.0" fill="none" stroke="#4a5050" stroke-width="1.1"/>
+<rect x="17.5" y="31.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="31.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="48.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="38.3" y="55.7" width="8.4" height="2.2" fill="#e3a64a"/>
+<rect x="119.3" y="55.7" width="8.4" height="2.2" fill="#62a9e8"/>
+<rect x="625.0" y="48.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="65.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="65.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="82.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="82.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="99.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="66.1" y="99.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="99.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="116.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="116.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="133.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="133.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="150.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="66.1" y="150.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="150.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="167.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="167.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="184.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="78.8" y="192.3" width="97.5" height="1.1" fill="#4a5050"/>
+<rect x="184.1" y="192.3" width="97.5" height="1.1" fill="#4a5050"/>
+<rect x="289.4" y="192.3" width="97.5" height="1.1" fill="#4a5050"/>
+<rect x="394.7" y="192.3" width="97.5" height="1.1" fill="#4a5050"/>
+<rect x="500.0" y="192.3" width="97.5" height="1.1" fill="#4a5050"/>
+<rect x="625.0" y="184.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="201.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="201.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="17.5" y="218.0" width="1.1" height="17.3" fill="#4a5050"/>
+<rect x="625.0" y="218.0" width="1.1" height="17.3" fill="#4a5050"/>
+<path d="M 18.1 235.0 L 18.1 240.3 Q 18.1 243.8 21.6 243.8 L 22.1 243.8" fill="none" stroke="#4a5050" stroke-width="1.1"/>
+<rect x="22.1" y="243.3" width="599.7" height="1.1" fill="#4a5050"/>
+<path d="M 625.5 235.0 L 625.5 240.3 Q 625.5 243.8 622.0 243.8 L 621.5 243.8" fill="none" stroke="#4a5050" stroke-width="1.1"/>
+</g>
+<g font-family="ui-monospace, 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace" font-size="13.5">
+<text x="38.3" y="44.3" fill="#f5e8c8" font-weight="700" xml:space="preserve">Validation Loss vs Training Compute (Log-X)</text>
+<text x="54.5" y="61.3" fill="#b8b3a6" xml:space="preserve">Dense</text>
+<text x="135.5" y="61.3" fill="#b8b3a6" xml:space="preserve">MoE</text>
+<text x="38.3" y="78.3" fill="#7d8690" xml:space="preserve">↑ Loss</text>
+<text x="46.4" y="95.3" fill="#7d8690" xml:space="preserve">4</text>
+<text x="62.6" y="95.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·</text>
+<text x="70.7" y="112.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
+<text x="78.8" y="112.3" fill="#e3a64a" xml:space="preserve">⠉⠒⠒⠒⠤⠤⠤⢄⣀⣀⡀</text>
+<text x="46.4" y="129.3" fill="#7d8690" xml:space="preserve">3</text>
+<text x="62.6" y="129.3" fill="#4a5050" xml:space="preserve">┤ · · · · ·</text>
+<text x="159.8" y="129.3" fill="#e3a64a" xml:space="preserve">⠈⠉</text>
+<text x="176.0" y="129.3" fill="#62a9e8" font-weight="700" xml:space="preserve">●</text>
+<text x="184.1" y="129.3" fill="#62a9e8" xml:space="preserve">⠭⢖⣒⣒⣤⣤</text>
+<text x="232.7" y="129.3" fill="#e3a64a" xml:space="preserve">⠤⢄⣀⣀⡀</text>
+<text x="273.2" y="129.3" fill="#4a5050" xml:space="preserve">· · · · · · · · · · · · · · · · · · · · ·</text>
+<text x="46.4" y="146.3" fill="#7d8690" xml:space="preserve">2</text>
+<text x="62.6" y="146.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · ·</text>
+<text x="232.7" y="146.3" fill="#62a9e8" xml:space="preserve">⠉⠉⠉⠉⠚⠛</text>
+<text x="281.3" y="146.3" fill="#62a9e8" font-weight="700" xml:space="preserve">●</text>
+<text x="289.4" y="146.3" fill="#62a9e8" xml:space="preserve">⠛⠫⠵⠶⠶⠶⣒⣒⣒⣢⡤</text>
+<text x="378.5" y="146.3" fill="#e3a64a" xml:space="preserve">⠤</text>
+<text x="386.6" y="146.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
+<text x="394.7" y="146.3" fill="#e3a64a" xml:space="preserve">⠤⠤⣀⣀⣀⣀⡀</text>
+<text x="451.4" y="146.3" fill="#4a5050" xml:space="preserve">· · · · · · · · · ·</text>
+<text x="370.4" y="163.3" fill="#62a9e8" xml:space="preserve">⠈⠉</text>
+<text x="386.6" y="163.3" fill="#62a9e8" font-weight="700" xml:space="preserve">●</text>
+<text x="394.7" y="163.3" fill="#62a9e8" xml:space="preserve">⠉⠉⠉⠒⠒⠒⠚⠛⠛⠫⠵⠶</text>
+<text x="491.9" y="163.3" fill="#62a9e8" font-weight="700" xml:space="preserve">●</text>
+<text x="500.0" y="163.3" fill="#62a9e8" xml:space="preserve">⠶⠶⠶⣒⣒⣒⣢⣤⣤⡤</text>
+<text x="581.0" y="163.3" fill="#e3a64a" xml:space="preserve">⠤⠤</text>
+<text x="597.2" y="163.3" fill="#62a9e8" font-weight="700" xml:space="preserve">●</text>
+<text x="46.4" y="180.3" fill="#7d8690" xml:space="preserve">1</text>
+<text x="62.6" y="180.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·</text>
+<text x="572.9" y="180.3" fill="#62a9e8" xml:space="preserve">⠈⠉⠉⠉</text>
+<text x="62.6" y="197.3" fill="#4a5050" xml:space="preserve">└┬</text>
+<text x="176.0" y="197.3" fill="#4a5050" xml:space="preserve">┬</text>
+<text x="281.3" y="197.3" fill="#4a5050" xml:space="preserve">┬</text>
+<text x="386.6" y="197.3" fill="#4a5050" xml:space="preserve">┬</text>
+<text x="491.9" y="197.3" fill="#4a5050" xml:space="preserve">┬</text>
+<text x="597.2" y="197.3" fill="#4a5050" xml:space="preserve">┬</text>
+<text x="70.7" y="214.3" fill="#7d8690" xml:space="preserve">10</text>
+<text x="167.9" y="214.3" fill="#7d8690" xml:space="preserve">100</text>
+<text x="273.2" y="214.3" fill="#7d8690" xml:space="preserve">1k</text>
+<text x="378.5" y="214.3" fill="#7d8690" xml:space="preserve">10k</text>
+<text x="475.7" y="214.3" fill="#7d8690" xml:space="preserve">100k</text>
+<text x="589.1" y="214.3" fill="#7d8690" xml:space="preserve">1M</text>
+<text x="516.2" y="231.3" fill="#7d8690" xml:space="preserve">GPU-Hours →</text>
+</g>
+</svg>

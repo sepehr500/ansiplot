@@ -11,7 +11,7 @@ Zero React. Zero browser. **One runtime dependency (`yoga-layout`)**. Works as a
   <img src="./docs/gallery/tukey-box-x.svg" alt="Tukey Box-and-Whisker Plot" width="49%" />
 </p>
 
-> **[Browse all 20 visualizations + JSX source in the Gallery →](./docs/GALLERY.md)**
+> **[Browse all 23 visualizations + JSX source in the Gallery →](./docs/GALLERY.md)**
 
 ---
 
@@ -19,7 +19,7 @@ Zero React. Zero browser. **One runtime dependency (`yoga-layout`)**. Works as a
 
 Most terminal chart libraries are either rigid single-chart ASCII utilities or heavy React/Ink apps that cannot composite sub-cell graphics or render incomplete streaming LLM output. `ansiplot` combines four ideas into one tiny engine:
 
-1. **Grammar of Graphics (`<Plot>`):** Inspired by [Observable Plot](https://observablehq.github.io/plot/). One `<Plot>` container owns shared scales (`linear`, `log`, `symlog`, `band`, `point`, `categorical`/`sequential`/`diverging`/`threshold` color), 1-2-5 nice ticks, legends, and small-multiple facets (`fx`/`fy`), while composable marks (`<LineY>`, `<AreaY>`, `<BarX>`, `<BarY>`, `<RectY>`, `<Dot>`, `<BoxX>`, `<BoxY>`, `<Cell>`, `<RuleX>`, `<RuleY>`, `<TickX>`, `<Link>`, `<TextMark>`) layer in shared data space.
+1. **Grammar of Graphics (`<Plot>`):** Inspired by [Observable Plot](https://observablehq.github.io/plot/). One `<Plot>` container owns shared scales (`linear`, `log`, `symlog`, `time`, `band`, `point`, `categorical`/`sequential`/`diverging`/`threshold` color), 1-2-5 nice ticks, UTC calendar ticks, legends, and small-multiple facets (`fx`/`fy`), while composable marks (`<LineY>`, `<AreaY>`, `<BarX>`, `<BarY>`, `<RectY>`, `<Dot>`, `<BoxX>`, `<BoxY>`, `<Cell>`, `<RuleX>`, `<RuleY>`, `<TickX>`, `<Link>`, `<TextMark>`) layer in shared data space.
 2. **Terminal-native sub-cell precision:** Fractional ⅛-block horizontal (`▏▎▍▌▋▊▉█`) and vertical (`▁▂▃▄▅▆▇█`) bars with seamless dual-color stacked boundaries, unbroken box-drawing curves, 2×4 Braille scatter/lines, 1×2 RGB half-block pixels, and luminance-checked text contrast.
 3. **Streaming prefix-safe JSX + zero-capability sandbox:** Accepts *any* partial `[0..k]` token slice cleanly (auto-closing open tags in LIFO order) and evaluates expressions, `.map()`/`.filter()`, and reactive `useState` controls with zero `eval()` or `Function()`.
 4. **Yoga Flexbox + vector SVG export:** Compose charts alongside `<Card>`, `<Table>`, `<Flow>`, `<Timeline>`, `<Tree>`, `<Slider>`, and `<Tabs>` — and export any rendered `CellBuffer` straight to crisp SVG via `buffer.toSvg()`.
@@ -87,14 +87,14 @@ Every example in [`src/gallery.ts`](./src/gallery.ts) is **single-source-of-trut
 
 | Category | Examples |
 | --- | --- |
-| **Trends** | Confidence Band + Multi-Line + Rule, Rolling Moving Average (`window`), Stacked Area |
-| **Comparisons** | Diverging Threshold Bars, 100% Stacked Bars, Grouped Bars, Dumbbell (`Link`+`Dot`), Slope Chart, Bullet KPI |
+| **Trends** | Confidence Band + Multi-Line + Rule, Rolling Moving Average (`window`), Stacked Area (2× Half-Block), ISO Date Time Series + Rollout Window |
+| **Comparisons** | Diverging Threshold Bars, 100% Stacked Bars, Grouped Bars, Dumbbell (`Link`+`Dot`), Slope Chart + Direct Labels, Bullet KPI |
 | **Distributions** | Histogram (`binX`), Stacked Histogram, Horizontal & Vertical Tukey Box-and-Whisker (`BoxX`/`BoxY`) |
-| **Correlations** | Categorized Scatterplot + Callout, 90-pt Braille Scatter Cloud, 2D RdBu Heatmap (`Cell label`) |
+| **Correlations** | Categorized Scatterplot + Callout, 90-pt Braille Scatter Cloud, 2D RdBu Heatmap (`Cell label`), Log-Scale Scaling Law (`10 → 1M`), Sequential Greens Activity Matrix |
 | **Small Multiples** | Horizontal `fx` Facets, Vertical `fy` Facets |
 | **Interactive & Diagrams** | Live `Slider`/`Switch` Threshold Simulator, `<Flow>` + `<Timeline>` + `<Tree>` |
 
-See all 20 rendered charts with JSX source in **[`docs/GALLERY.md`](./docs/GALLERY.md)**.
+See all 23 rendered charts with JSX source in **[`docs/GALLERY.md`](./docs/GALLERY.md)**.
 
 ---
 

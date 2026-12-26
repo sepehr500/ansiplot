@@ -15,9 +15,13 @@ import {
 	createColorScale,
 	createContinuousScale,
 	formatTickSet,
+	formatTimeTicks,
 	generateLinearTicks,
 	generateLogTicks,
+	generateTimeTicks,
+	isTimeSeriesValues,
 	niceDomain,
+	parseTimeValue,
 } from "../src/plot/scales.ts";
 import { applyBin, applyGroup, applyWindow, computeBoxStats, computeStack } from "../src/plot/transforms.ts";
 
@@ -44,9 +48,19 @@ import { applyBin, applyGroup, applyWindow, computeBoxStats, computeStack } from
 	assert.deepEqual(niceDomain(-13.8, 18.4, 5), [-15, 20]);
 	assert.ok(generateLinearTicks(0, 100, 5).includes(0));
 	assert.deepEqual(generateLogTicks(1, 10000, 10), [1, 10, 100, 1000, 10000]);
+	assert.deepEqual(formatTickSet([10, 100, 1000, 100000, 1000000]), ["10", "100", "1k", "100k", "1M"]);
 	assert.deepEqual(formatTickSet([1998, 2000, 2002]), ["1998", "2000", "2002"]);
 	assert.deepEqual(formatTickSet([0, 0.25, 0.5, 0.75, 1], { prefix: "$" }), ["$0.00", "$0.25", "$0.50", "$0.75", "$1.00"]);
 	assert.deepEqual(formatTickSet([0, 0.5, 1], { percent: true }), ["0%", "50%", "100%"]);
+
+	// Time scale unit checks
+	assert.equal(parseTimeValue("2026-01-01"), Date.UTC(2026, 0, 1));
+	assert.equal(parseTimeValue("Q1"), undefined);
+	assert.equal(isTimeSeriesValues(["2026-01-01", "2026-02-01", "2026-03-01"]), true);
+	assert.equal(isTimeSeriesValues(["Q1", "Q2", "Q3"]), false);
+	const tTicks = generateTimeTicks(Date.UTC(2026, 0, 1), Date.UTC(2026, 5, 1), 6);
+	assert.ok(tTicks.length >= 4);
+	assert.ok(formatTimeTicks(tTicks).includes("Feb"));
 
 	const band = createBandScale(["A", "B", "C"], [0, 30], { padding: 0.1 });
 	assert.ok(band.cells("A")!.start < band.cells("B")!.start);

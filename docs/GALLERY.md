@@ -1,6 +1,6 @@
 # ansiplot Visualization Gallery
 
-All **20** examples below are auto-generated directly from [`src/gallery.ts`](../src/gallery.ts) (our single source of truth that also powers `/ui gallery`, `ansiplot gallery`, and `npm test`).
+All **23** examples below are auto-generated directly from [`src/gallery.ts`](../src/gallery.ts) (our single source of truth that also powers `/ui gallery`, `ansiplot gallery`, and `npm test`).
 
 ## Trends
 
@@ -80,6 +80,35 @@ const traffic = [
 <Card>
   <Plot data={traffic} title="Weekly Traffic by Channel (k)" height={12} grid y={{ unit: "k", zero: true }} x={{ label: "Week" }}>
     <AreaY x="d" y="v" fill="src" stack opacity={0.55} />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### ISO Date Time Series + Rollout Window
+
+Auto-detected UTC time scale over ISO date strings with shaded <Rect tint>, <RuleX>, and <LineY>.
+
+![ISO Date Time Series + Rollout Window](./gallery/time-series-iso.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const deploys = [
+  { date: "2026-01-01", p99: 185 }, { date: "2026-01-18", p99: 178 },
+  { date: "2026-02-01", p99: 192 }, { date: "2026-02-15", p99: 184 },
+  { date: "2026-03-01", p99: 162 }, { date: "2026-03-15", p99: 124 },
+  { date: "2026-04-01", p99: 98 },  { date: "2026-04-18", p99: 91 },
+  { date: "2026-05-01", p99: 86 },  { date: "2026-05-18", p99: 82 },
+  { date: "2026-06-01", p99: 79 }
+]
+<Card>
+  <Plot data={deploys} title="API p99 Latency Across v2 Migration (ms)" height={11} grid y={{ unit: "ms", zero: true }}>
+    <Rect x1="2026-03-01" x2="2026-04-01" fill="teal" tint />
+    <RuleX x="2026-03-01" stroke="teal" label="v2 rollout" />
+    <LineY x="date" y="p99" stroke="accent" marker />
   </Plot>
 </Card>
 ```
@@ -194,7 +223,7 @@ const db = [
 
 ### Slope Chart
 
-Angled Braille <Link> connectors comparing two time periods on shared scales.
+Angled sub-cell Braille <Link> connectors with direct <TextMark> endpoint labels.
 
 ![Slope Chart](./gallery/slope-chart.svg)
 
@@ -203,16 +232,17 @@ Angled Braille <Link> connectors comparing two time periods on shared scales.
 
 ```jsx
 const slopes = [
-  { name: "Rust", a: "2024", b: "2025", y1: 18, y2: 34 },
-  { name: "Go", a: "2024", b: "2025", y1: 31, y2: 29 },
-  { name: "TS", a: "2024", b: "2025", y1: 42, y2: 46 },
-  { name: "Python", a: "2024", b: "2025", y1: 38, y2: 44 }
+  { name: "TS", a: "2024", b: "2025", y1: 43, y2: 49, lbl: "TS 49%" },
+  { name: "Python", a: "2024", b: "2025", y1: 36, y2: 41, lbl: "Python 41%" },
+  { name: "Rust", a: "2024", b: "2025", y1: 16, y2: 33, lbl: "Rust 33%" },
+  { name: "Go", a: "2024", b: "2025", y1: 29, y2: 23, lbl: "Go 23%" }
 ]
 <Card>
-  <Plot data={slopes} title="Language Adoption Share (%)" height={11} grid x={{ domain: ["2024", "2025"] }} y={{ unit: "%", domain: [10, 52] }}>
+  <Plot data={slopes} title="Language Adoption Share (%)" height={12} grid x={{ domain: ["2024", "2025"] }} y={{ unit: "%", domain: [10, 54] }}>
     <Link x1="a" y1="y1" x2="b" y2="y2" stroke="name" />
     <Dot x="a" y="y1" stroke="name" />
     <Dot x="b" y="y2" stroke="name" />
+    <TextMark x="b" y="y2" text="lbl" dx={2} />
   </Plot>
 </Card>
 ```
@@ -415,6 +445,63 @@ const matrix = [
 <Card>
   <Plot data={matrix} title="Net Growth Variance by Region × Quarter (pp)" color={{ scheme: "rdbu", domain: [-9, 9] }}>
     <Cell x="q" y="reg" fill="v" label />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Log-Scale Compute Scaling Law
+
+Logarithmic X scale across 5 orders of magnitude (10 → 1M) with clean SI tick formatting.
+
+![Log-Scale Compute Scaling Law](./gallery/log-scaling-law.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const curve = [
+  { flops: 10, loss: 3.45, family: "Dense" },
+  { flops: 100, loss: 2.92, family: "Dense" },
+  { flops: 1000, loss: 2.48, family: "Dense" },
+  { flops: 10000, loss: 2.12, family: "Dense" },
+  { flops: 100000, loss: 1.84, family: "Dense" },
+  { flops: 1000000, loss: 1.62, family: "Dense" },
+  { flops: 100, loss: 2.74, family: "MoE" },
+  { flops: 1000, loss: 2.26, family: "MoE" },
+  { flops: 10000, loss: 1.89, family: "MoE" },
+  { flops: 100000, loss: 1.61, family: "MoE" },
+  { flops: 1000000, loss: 1.42, family: "MoE" }
+]
+<Card>
+  <Plot data={curve} title="Validation Loss vs Training Compute (Log-X)" height={12} grid x={{ type: "log", label: "GPU-Hours" }} y={{ label: "Loss", domain: [1.2, 3.6] }}>
+    <LineY x="flops" y="loss" stroke="family" mode="braille" marker />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Sequential Greens Activity Matrix
+
+5×8 Weekday × Sprint commit heatmap using sequential greens palette and top-right colorbar.
+
+![Sequential Greens Activity Matrix](./gallery/activity-heatmap.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+const commits = range(40).map((i) => ({
+  day: days[i % 5],
+  wk: "W" + String(floor(i / 5) + 1),
+  n: round(4 + 14 * (0.5 + 0.5 * sin(i * 1.3 + 0.4)))
+}))
+<Card>
+  <Plot data={commits} title="Engineering Commit Cadence (by Sprint)" color={{ scheme: "greens", domain: [0, 20] }}>
+    <Cell x="wk" y="day" fill="n" label />
   </Plot>
 </Card>
 ```
