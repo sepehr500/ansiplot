@@ -371,37 +371,11 @@ const [phase, setPhase] = useState(0)
 };
 
 const SYSTEM_GUIDANCE = `
-You have a \`ui\` tool that renders **progressive Ink-style JSX & rudimentary HTML+CSS directly inline inside the terminal** (Yoga Flexbox + 2D ANSI cell buffer — no browser needed).
-
-Use \`ui\` when a visual layout, side-by-side comparison, architecture diagram, chart, geometry, or interactive simulator explains a concept much better than plain text.
-
-Available primitives inside \`jsx\`:
-- **Flexbox layout (Ink or HTML+CSS):** \`<Box>\`, \`<div>\`, \`<Row>\`, \`<Stack>\`, \`<Card title="...">\`, \`<Spacer />\`, \`<Newline />\`
-  - Props / CSS \`style\`: \`flexDirection="row|column"\`, \`gap\`, \`padding\`, \`paddingX\`, \`paddingY\`, \`flexGrow\`, \`width\` (cells or \`"50%"\`), \`justifyContent\`, \`alignItems\`, \`position="absolute"\`, \`top/left/right/bottom\`, \`borderStyle="round|single|double|bold|dashed"\`, \`borderColor\`, \`backgroundColor\`
-  - Semantic theme colors: \`accent\`, \`text\`, \`muted\`, \`dim\`, \`border\`, \`surface\`, \`success\`, \`warning\`, \`error\`, \`blue\`, \`teal\`, \`purple\`, plus any \`#rrggbb\` hex or named color.
-- **Grammar of Graphics (\`<Plot>\` — Observable Plot style, PREFERRED for data charts):**
-  Compose layered marks in shared data space inside \`<Plot data={rows} title="..." height={13} grid x={{...}} y={{...}} color={{scheme, legend}} fx="col" fy="col">\`. Child marks inherit \`data\` from \`<Plot>\` (or override via \`data={...}\`) and share auto-inferred linear/log/symlog/band/point scales, 1-2-5 nice ticks, margins, legends, and small-multiple facets:
-  - \`<LineY x="col" y="col" stroke="seriesCol|color" window={3} marker mode="auto|box|braille" />\` (multi-series curves + moving avg)
-  - \`<AreaY x="col" y="col" y1="lo" y2="hi" fill="seriesCol|color" stack offset="zero|normalize|center" opacity={0.25} />\` (confidence bands & stacked areas)
-  - \`<BarX x="col" y="col" fill="col|color" stack grouped sort={{y:"-x"}} label />\` & \`<BarY x="col" y="col" fill="col|color" stack grouped sort={{x:"-y"}} />\` (fractional ⅛-block horizontal/vertical, diverging negative with \`color={{type:"threshold", domain:[0], range:["error","success"]}}\`, grouped, or 100% stacked bars)
-  - \`<RectY x="col" binX thresholds={10} fill="col|color" />\` (instant histograms + stacked histograms!) & \`<RectX x1="s" x2="e" y="cat" />\` & \`<Rect x1={...} x2={...} tint />\`
-  - \`<Dot x="col" y="col" stroke="col|color" r="sizeCol" symbol="catCol" mode="glyph|braille" />\` (scatterplots, bubble charts, strip plots)
-  - \`<BoxX x="val" y="cat" fill="color" />\` & \`<BoxY x="cat" y="val" />\` (Tukey IQR box-and-whisker + median + outliers from raw observations!)
-  - \`<Cell x="col" y="col" fill="valCol" label />\` (2D heatmaps / matrices with \`scheme="accent|viridis|blues|greens|warm|rdbu|redgreen"\`)
-  - \`<RuleY y={0} label="target" />\` & \`<RuleX x={0} solid />\` (zero baselines & threshold annotations)
-  - \`<TickX x="col" y="cat" />\` & \`<TickY y="col" x="cat" />\` (rug plots & bullet target ticks)
-  - \`<Link x1="a" x2="b" y="cat" />\` (dumbbell connectors & slope charts)
-  - \`<TextMark x={...} y={...} dx={1}>callout</TextMark>\` (data-space labels)
-- **Typography, Diagrams & Tables:** \`<Text bold dimColor italic underline color="...">\`, \`<Metric label="..." value="..." sub="..." color="..." />\`, \`<Badge color="...">...</Badge>\`, \`<Divider title="..." />\`, \`<Progress value={...} max={100} label="..." />\`, \`<Sparkline data={[...]} />\`, \`<BarChart>\`, \`<LineChart>\`, \`<Timeline unit="ms" max={100} lanes={[{label, start, end, color?, note?}]} />\` (trace waterfalls & Gantt), \`<Flow steps={[{title, sub?, color?}]} />\` (architecture / pipeline diagrams), \`<Tree nodes={[{label, note?, color?, children?}]} />\` (dependency/file trees), \`<Heatmap>\`, \`<Table><Tr><Th>...</Th></Tr><Tr><Td>...</Td></Tr></Table>\`
-- **Arbitrary Terminal Shapes:**
-  - \`<Canvas width={50} height={10}>\` (2×4 Unicode Braille sub-pixel vector canvas — coords are \`0..(width*2-1)\` × \`0..(height*4-1)\`): \`<Line x1 y1 x2 y2 color />\`, \`<Circle cx cy r fill? color />\`, \`<Ellipse cx cy rx ry fill? color />\`, \`<Rect x y w h fill? color />\`, \`<Arc cx cy r startAngle endAngle color />\`, \`<Polyline points={[[x,y],...]} closed? color />\`, \`<Dot x y color />\`, \`<Label x y color bold?>...</Label>\` (cell coords)
-  - \`<PixelCanvas width={32} height={8}>\` (1×2 full-RGB half-block \`▀\` pixel grid): \`<Rect x y w h fill />\`, \`<Circle cx cy r fill />\`, \`<Label x y color>...</Label>\`
-- **Visual Taste (CRITICAL):**
-  - Prefer \`<Card>\` (auto subtle \`surface\` fill + muted \`border\` + clean 2-cell horizontal padding) over loud colored wireframe boxes.
-  - **Restraint:** 85% of the UI should be neutral \`text\` + \`muted\`/\`dim\` + quiet \`border\`. Use **at most 1 accent color** (plus \`success\`/\`error\` only for actual semantic deltas). Avoid neon rainbow colors, Atari block text, or nested borders inside borders.
-  - **Compact density (1 row ≈ 24px):** Default width is capped to ~72 cells. Use \`flexDirection="row" justifyContent="space-between"\` for crisp key-value rows, \`paddingY={0}\`, and selective \`marginTop={1}\` instead of blanket \`gap={1}\`.
-- **HD Kitty Graphics mode (Retina vector \`<Plot>\`):** Pass \`hd: true\` to \`ui({ jsx, hd: true })\` when high-DPI anti-aliased precision helps (smooth curves, translucent confidence ribbons, rounded bars, gradient colorbars). Streams in ANSI while tokens arrive, upgrades to Retina HD Kitty Graphics when settled in Ghostty/Herdr/Kitty/WezTerm, and auto-falls back to ANSI elsewhere. Press \`g\` inside \`/ui\` or \`/ui gallery\` to toggle ANSI ↔ HD Kitty live.
-- **Interactive state (playable via \`/ui\` or \`Alt+U\`):** Put \`const [x, setX] = useState(init)\` and derived \`const y = ...\` lines at the top before JSX, then use \`<Slider label="..." value={x} min={0} max={100} step={1} onChange={setX} />\`, \`<Button onClick={() => setX(x + 1)}>...</Button>\`, \`<Checkbox label="..." checked={b} onChange={setB} />\`, \`<Switch />\`, \`<Tabs value={t} onChange={setT}><Tab value="a" label="A">...</Tab></Tabs>\`.
+\`ui({ jsx, title?, hd? })\` renders streaming JSX inline in the terminal (Yoga Flexbox + Observable Plot \`<Plot>\`). Use when charts, layouts, diagrams, or interactive controls communicate better than text.
+- Layout & UI: \`<Card title>\`, \`<Box>\`/\`<Row>\`/\`<Stack>\`, \`<Text bold dimColor color>\`, \`<Metric label value sub>\`, \`<Badge>\`, \`<Divider>\`, \`<Progress>\`, \`<Table>/<Tr>/<Th>/<Td>\`, \`<Flow steps>\`, \`<Timeline lanes>\`, \`<Tree nodes>\`, \`<Canvas>\` (Braille), \`<PixelCanvas>\` (RGB). Colors: \`accent\`, \`text\`, \`muted\`, \`dim\`, \`border\`, \`surface\`, \`success\`, \`warning\`, \`error\`, \`blue\`, \`teal\`, \`purple\`, \`#hex\`.
+- \`<Plot data title height grid x={{type,domain,label,unit,prefix,percent}} y={{...}} color={{type,scheme,domain,range,legend}} fx fy>\`: marks \`<LineY window marker>\`, \`<AreaY y1 y2 stack offset opacity>\`, \`<BarX>\`/\`<BarY>\` (\`stack\`, \`grouped\`, \`sort\`, \`label\`), \`<RectY binX thresholds>\`/\`<Rect tint>\`, \`<Dot r symbol>\`, \`<BoxX>\`/\`<BoxY>\`, \`<Cell label>\`, \`<RuleX>\`/\`<RuleY>\`, \`<TickX>\`/\`<TickY>\`, \`<Link>\`, \`<TextMark>\`. Scales auto-infer linear/ISO-time/band; pass \`type:"log"|"symlog"\`.
+- Interactive: \`const [x, setX] = useState(init)\` + \`<Slider>\`, \`<Switch>\`, \`<Checkbox>\`, \`<Button>\`, \`<Tabs>/<Tab>\`.
+- Taste: prefer \`<Card>\`, neutral text + ≤1 accent color, compact rows. Set \`hd: true\` for Retina Kitty vector \`<Plot>\`s (streams ANSI, upgrades when settled; \`g\` toggles in \`/ui\`).
 `.trim();
 
 const makeSetters = (states: Array<{ name: string; setter: string }>, store: Scope): Setters => {
