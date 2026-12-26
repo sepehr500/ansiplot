@@ -816,23 +816,34 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			const dom = colorScale.domain as number[];
 			const loLbl = formatSingleValue(dom[0] ?? 0);
 			const hiLbl = formatSingleValue(dom[dom.length - 1] ?? 1);
-			if (colorCfg.label) {
-				buf.drawText(lx, curY, Math.max(0, ox + width - lx), `${colorCfg.label} `, { fg: palette.muted, bg: bgHex });
-				lx += visibleWidth(colorCfg.label) + 1;
+			const prefixLbl = colorCfg.label ? `${colorCfg.label} ` : "";
+			const rampW = Math.min(12, Math.max(6, Math.floor(width * 0.22)));
+			const totalLegendW = visibleWidth(prefixLbl) + visibleWidth(loLbl) + 1 + rampW + 1 + visibleWidth(hiLbl);
+			// Place flush-right on the title row when it fits cleanly (keeps the left Y-label column uncluttered!),
+			// otherwise flush-right on its own row with 1 blank breathing row below.
+			const titleEndX = title ? ox + visibleWidth(title) + (subtitle ? 2 + visibleWidth(subtitle) : 0) : ox;
+			const fitsOnTitleRow = Boolean(title) && !subtitle && titleEndX + 2 + totalLegendW <= ox + width;
+			const legendY = fitsOnTitleRow ? curY - 1 : curY;
+			let rx = Math.max(ox, ox + width - totalLegendW);
+			if (prefixLbl) {
+				buf.drawText(rx, legendY, visibleWidth(prefixLbl), prefixLbl, { fg: palette.muted, bg: bgHex });
+				rx += visibleWidth(prefixLbl);
 			}
-			buf.drawText(lx, curY, loLbl.length + 1, `${loLbl} `, { fg: palette.dim, bg: bgHex });
-			lx += loLbl.length + 1;
-			const rampW = Math.min(16, Math.max(6, ox + width - lx - hiLbl.length - 2));
+			buf.drawText(rx, legendY, visibleWidth(loLbl) + 1, `${loLbl} `, { fg: palette.dim, bg: bgHex });
+			rx += visibleWidth(loLbl) + 1;
 			for (let i = 0; i < rampW; i++) {
 				const t = rampW <= 1 ? 1 : i / (rampW - 1);
-				// Sleek half-height ramp (`▄`) so the colorbar reads unmistakably as a legend, never a data row!
-				buf.setCell(lx + i, curY, "▄", { fg: colorScale.ramp(t), bg: bgHex });
+				buf.setCell(rx + i, legendY, "▄", { fg: colorScale.ramp(t), bg: bgHex });
 			}
-			lx += rampW;
-			buf.drawText(lx, curY, hiLbl.length + 1, ` ${hiLbl}`, { fg: palette.dim, bg: bgHex });
-			curY++;
-			// Leave 1 clean breathing row between a colorbar ramp and the top data row / Y-axis!
-			if (oy + height - curY >= 4) curY++;
+			rx += rampW;
+			buf.drawText(rx, legendY, visibleWidth(hiLbl) + 1, ` ${hiLbl}`, { fg: palette.dim, bg: bgHex });
+			if (fitsOnTitleRow) {
+				// Leave 1 clean breathing row between title+colorbar and top data row
+				if (oy + height - curY >= 4) curY++;
+			} else {
+				curY++;
+				if (oy + height - curY >= 4) curY++;
+			}
 		} else if (prepared.some((m) => typeof m.props.name === "string")) {
 			for (const m of prepared) {
 				const name = typeof m.props.name === "string" ? m.props.name : undefined;
