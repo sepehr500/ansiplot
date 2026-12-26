@@ -60,7 +60,9 @@
 <text x="232.7" y="61.3" fill="#b8b3a6" xml:space="preserve">Pro</text>
 <text x="38.3" y="78.3" fill="#7d8690" xml:space="preserve">↑ Score</text>
 <text x="38.3" y="95.3" fill="#7d8690" xml:space="preserve">100</text>
-<text x="70.7" y="95.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · ··· · · · · · · · · · · · · ··· ·</text>
+<text x="70.7" y="95.3" fill="#4a5050" xml:space="preserve">┤ · · · · · · · · ··· · · · ·</text>
+<text x="313.7" y="95.3" fill="#e3a64a" xml:space="preserve">Pareto</text>
+<text x="362.3" y="95.3" fill="#4a5050" xml:space="preserve">· · · · · ··· ·</text>
 <text x="483.8" y="95.3" fill="#55c3c8" xml:space="preserve">▲</text>
 <text x="491.9" y="95.3" fill="#4a5050" xml:space="preserve">· · ·</text>
 <text x="540.5" y="95.3" fill="#55c3c8" xml:space="preserve">▲</text>
@@ -71,8 +73,8 @@
 <text x="297.5" y="112.3" fill="#4a5050" xml:space="preserve">·</text>
 <text x="305.6" y="112.3" fill="#62a9e8" xml:space="preserve">◆</text>
 <text x="313.7" y="112.3" fill="#4a5050" xml:space="preserve">·</text>
-<text x="321.8" y="112.3" fill="#e3a64a" xml:space="preserve">Pareto</text>
-<text x="378.5" y="112.3" fill="#4a5050" xml:space="preserve">·</text>
+<text x="329.9" y="112.3" fill="#62a9e8" xml:space="preserve">◆</text>
+<text x="346.1" y="112.3" fill="#4a5050" xml:space="preserve">· · ·</text>
 <text x="386.6" y="112.3" fill="#55c3c8" xml:space="preserve">▲</text>
 <text x="394.7" y="112.3" fill="#4a5050" xml:space="preserve">· · ·</text>
 <text x="435.2" y="112.3" fill="#55c3c8" xml:space="preserve">▲</text>

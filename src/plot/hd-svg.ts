@@ -108,7 +108,7 @@ const renderPlotHdSvgFromMarks = (
 	const legendH = hasSwatchLegend ? 24 : 0;
 	const yAxisTitle = yCfg.label === null ? undefined : yCfg.label;
 	const xAxisTitle = xCfg.label === null ? undefined : xCfg.label;
-	const yTitleH = showYAxis && yAxisTitle ? 18 : 0;
+	const yTitleH = showYAxis && yAxisTitle ? 24 : 0;
 	const xAxisH = showXAxis ? (xAxisTitle ? 44 : 28) : 8;
 
 	const defaultBodyH = hasFy
@@ -215,7 +215,7 @@ const renderPlotHdSvgFromMarks = (
 	}
 
 	if (showYAxis && yAxisTitle) {
-		out.push(`<text x="${padX}" y="${curY + 11}" fill="${palette.dim}" font-family="${font}" font-size="11">↑ ${esc(yAxisTitle)}</text>`);
+		out.push(`<text x="${padX}" y="${curY + 10}" fill="${palette.dim}" font-family="${font}" font-size="11">↑ ${esc(yAxisTitle)}</text>`);
 		curY += yTitleH;
 	}
 
@@ -273,7 +273,14 @@ const renderPlotHdSvgFromMarks = (
 							percent: xCfg.percent,
 							base: xCfg.base,
 							constant: xCfg.constant,
-							tickCount: Math.max(3, Math.min(7, Math.floor(pW / 80))),
+							tickCount: (() => {
+								const base = Math.max(3, Math.min(7, Math.floor(pW / 80)));
+								const span = Math.abs(xNumExtent[1] - xNumExtent[0]);
+								if (!xIsTime && Number.isInteger(xNumExtent[0]) && Number.isInteger(xNumExtent[1]) && span >= 2 && span <= 10) {
+									return Math.min(base, Math.round(span));
+								}
+								return base;
+							})(),
 						});
 
 			const yScale: PositionScale =
@@ -369,6 +376,21 @@ const renderPlotHdSvgFromMarks = (
 
 			const deferredLabels: string[] = [];
 			const placedRuleLabelBoxes: Array<{ x0: number; x1: number; y: number }> = [];
+			// Pre-collect TickX marker positions so BarX labels dodge vertical target ticks cleanly
+			const panelTickXs: Array<{ y0: number; y1: number; x: number }> = [];
+			for (const pm of prepared) {
+				if (pm.tag !== "TickX" || yScale.kind !== "band") continue;
+				const txs = resolveChannel(pm.rows, pm.xSpec);
+				const tys = pm.ySpec !== undefined ? resolveChannel(pm.rows, pm.ySpec) : undefined;
+				for (let i = 0; i < pm.rows.length; i++) {
+					if (!matchesFacet(pm, i)) continue;
+					const tx = scalePos(xScale, txs[i]);
+					const ty = tys ? yScale.apply(String(tys[i] ?? "")) : undefined;
+					if (tx !== undefined && ty !== undefined) {
+						panelTickXs.push({ y0: ty - 2, y1: ty + yScale.bandwidth + 2, x: tx });
+					}
+				}
+			}
 
 			// Paint marks in declared layer order
 			for (const pm of prepared) {
@@ -495,13 +517,23 @@ const renderPlotHdSvgFromMarks = (
 						out.push(`<rect x="${left.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${col}"/>`);
 						if (showLabels && !pm.stackX) {
 							const lbl = formatSingleValue(v2, { prefix: xCfg.prefix, unit: xCfg.unit, percent: xCfg.percent });
+							const lblW = lbl.length * 6.8 + 4;
 							const cy = y0 + bh / 2 + 4;
+							const rowTicks = panelTickXs.filter((t) => cy >= t.y0 && cy <= t.y1);
 							if (v2 >= 0) {
-								const nearRight = left + bw > pX + pW - 44;
+								const barRight = left + bw;
+								const nearRight = barRight > pX + pW - 44;
+								const hitsTick = (x0: number, x1: number) => rowTicks.some((t) => t.x >= x0 - 5 && t.x <= x1 + 5);
 								if (nearRight) {
-									deferredLabels.push(`<text x="${(left + bw - 8).toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="end" fill="${contrastTextOn(col)}" font-family="${mono}" font-size="11" font-weight="600">${esc(lbl)}</text>`);
+									let lx = barRight - 8;
+									const hit = rowTicks.find((t) => t.x >= lx - lblW - 5 && t.x <= lx + 5);
+									if (hit && hit.x - 8 - lblW >= left + 4) lx = hit.x - 8;
+									deferredLabels.push(`<text x="${lx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="end" fill="${contrastTextOn(col)}" font-family="${mono}" font-size="11" font-weight="600">${esc(lbl)}</text>`);
+								} else if (hitsTick(barRight + 6, barRight + 6 + lblW) && bw >= lblW + 14) {
+									// Outside-right would collide with a TickX target marker → tuck cleanly inside bar
+									deferredLabels.push(`<text x="${(barRight - 8).toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="end" fill="${contrastTextOn(col)}" font-family="${mono}" font-size="11" font-weight="600">${esc(lbl)}</text>`);
 								} else {
-									deferredLabels.push(`<text x="${(left + bw + 6).toFixed(1)}" y="${cy.toFixed(1)}" fill="${palette.text}" font-family="${mono}" font-size="11">${esc(lbl)}</text>`);
+									deferredLabels.push(`<text x="${(barRight + 6).toFixed(1)}" y="${cy.toFixed(1)}" fill="${palette.text}" font-family="${mono}" font-size="11">${esc(lbl)}</text>`);
 								}
 							} else {
 								deferredLabels.push(`<text x="${(left - 6).toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="end" fill="${palette.text}" font-family="${mono}" font-size="11">${esc(lbl)}</text>`);
@@ -790,7 +822,7 @@ const renderPlotHdSvgFromMarks = (
 					const xs = resolveChannel(pm.rows, pm.xSpec);
 					const ys = resolveChannel(pm.rows, pm.ySpec);
 					const texts = pm.textChannel ? resolveChannel(pm.rows, pm.textChannel) : pm.rows.map((r) => r.text ?? pm.text ?? "");
-					const dx = Number(mp.dx ?? 0) * 6;
+					const dx = Number(mp.dx ?? 0) * 7;
 					const dy = Number(mp.dy ?? 0) * 14;
 					for (let i = 0; i < pm.rows.length; i++) {
 						if (!matchesFacet(pm, i)) continue;

@@ -332,7 +332,7 @@ export const GALLERY: GalleryItem[] = [
 <Card>
   <Plot data={models} title="Eval Score vs p95 Latency (ms)" height={11} grid x={{ domain: [10, 135], label: "Latency (ms)" }} y={{ domain: [68, 100], label: "Score" }}>
     <Dot x="ms" y="score" stroke="tier" symbol="tier" mode="glyph" />
-    <TextMark x={62} y={91} dx={2} color="accent">Pareto</TextMark>
+    <TextMark x={62} y={91} dx={1} dy={-1} color="accent">Pareto</TextMark>
   </Plot>
 </Card>`,
 		assert: (ctx) => mustInclude(ctx, "Fast", "Balanced", "Pro", "Pareto", "◆", "▲"),
@@ -474,7 +474,7 @@ const commits = range(40).map((i) => ({
     { label: "ansiplot/", note: "1 runtime dep", children: [
       { label: "src/plot/", note: "scales · transforms · marks", color: "accent" },
       { label: "src/core/", note: "Yoga Flexbox → CellBuffer" },
-      { label: "src/gallery.ts", note: "20 examples + test spec" }
+      { label: "src/gallery.ts", note: "22 examples + PBT suite" }
     ]}
   ]} />
 </Card>`,
