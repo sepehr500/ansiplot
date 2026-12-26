@@ -20,7 +20,7 @@ import {
 	type TreeNodeItem,
 } from "./canvas.ts";
 import { compileStreamingJsx, computeScope, type AstNode, type CompiledJsx, type ElementNode } from "./compiler.ts";
-import { evalExpr, formatExprVal, runHandler, type Scope, type Setters } from "./expr.ts";
+import { evalExpr, formatExprVal, type Scope } from "./expr.ts";
 import { paintPlot, type PlotMarkInput } from "../plot/render.ts";
 import {
 	getThemePalette,
@@ -32,17 +32,8 @@ import {
 } from "./style.ts";
 import { truncateToWidth, visibleWidth, wrapText } from "./text.ts";
 
-export interface InteractiveControl {
-	id: string;
-	kind: "button" | "slider" | "checkbox" | "switch" | "tabs";
-	label: string;
-	activate: () => void;
-	adjust?: (delta: number) => void;
-}
-
 export interface RenderResult {
 	lines: string[];
-	controls: InteractiveControl[];
 	width: number;
 	height: number;
 	buffer: CellBuffer;
@@ -65,12 +56,7 @@ interface LayoutBox {
 		| "tree"
 		| "heatmap"
 		| "divider"
-		| "table"
-		| "button"
-		| "slider"
-		| "checkbox"
-		| "switch"
-		| "tabs";
+		| "table";
 	ast: ElementNode;
 	style: ResolvedStyle;
 	evalProps: Record<string, unknown>;
@@ -79,19 +65,12 @@ interface LayoutBox {
 	text?: string;
 	lines?: string[];
 	title?: string;
-	focused?: boolean;
 	tableRows?: Array<{ header: boolean; cells: string[] }>;
-	tabItems?: Array<{ value: string; label: string; node: ElementNode }>;
-	activeTabValue?: string;
 }
 
 const evalNodeProps = (node: ElementNode, scope: Scope): Record<string, unknown> => {
 	const out: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(node.props)) {
-		if (k === "onClick" || k === "onChange") {
-			out[k] = v.kind === "expr" ? v.expr : v.value;
-			continue;
-		}
 		out[k] = v.kind === "lit" ? v.value : evalExpr(v.expr, scope);
 	}
 	return out;
@@ -209,13 +188,10 @@ const attachTextMeasure = (yn: YogaNode, text: string): void => {
 export const renderCompiledToLines = (
 	compiled: CompiledJsx,
 	scope: Scope,
-	setters: Setters,
 	maxWidth: number,
 	theme?: ThemeInput,
-	focusedControlId?: string,
 ): RenderResult => {
 	const palette = getThemePalette(theme);
-	const controls: InteractiveControl[] = [];
 	const rootChild = compiled.root.children.find((c): c is ElementNode => c.type === "element");
 	const wantsFull =
 		rootChild?.props.width?.kind === "lit" && rootChild.props.width.value === "100%" ||
@@ -475,121 +451,6 @@ export const renderCompiledToLines = (
 			const hasHeaderSep = rows.some((r) => r.header);
 			yn.setHeight(Math.max(1, rows.length + (hasHeaderSep ? 1 : 0)));
 			return { kind: "table", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children: [], tableRows: rows };
-		}
-
-		if (tag === "Button" || tag === "button") {
-			const label = collectInlineText(node.children, scope) || String(evalProps.label ?? "Button");
-			const onClick = typeof evalProps.onClick === "string" ? evalProps.onClick : "";
-			const focused = focusedControlId === node.id;
-			controls.push({
-				id: node.id,
-				kind: "button",
-				label,
-				activate: () => {
-					if (onClick) runHandler(onClick, undefined, scope, setters);
-				},
-			});
-			const txt = focused ? `▸ [ ${label} ]` : `[ ${label} ]`;
-			applyYogaStyle(yn, { ...style, flexShrink: 0 });
-			yn.setWidth(visibleWidth(txt));
-			yn.setHeight(1);
-			return { kind: "button", ast: node, style: { ...style, color: style.color ?? palette.accent, backgroundColor: bg }, evalProps, yoga: yn, children: [], text: txt, focused };
-		}
-
-		if (tag === "Slider") {
-			const label = String(evalProps.label ?? "");
-			const min = Number(evalProps.min ?? 0);
-			const max = Number(evalProps.max ?? 100);
-			const step = Number(evalProps.step ?? 1) || 1;
-			const val = Number(evalProps.value ?? min);
-			const onChange = typeof evalProps.onChange === "string" ? evalProps.onChange : "";
-			const focused = focusedControlId === node.id;
-			controls.push({
-				id: node.id,
-				kind: "slider",
-				label: label || "Slider",
-				activate: () => {
-					if (onChange) runHandler(onChange, Math.min(max, val + step), scope, setters);
-				},
-				adjust: (delta) => {
-					if (!onChange) return;
-					const next = Math.max(min, Math.min(max, val + delta * step));
-					runHandler(onChange, Math.round(next * 1000) / 1000, scope, setters);
-				},
-			});
-			applyYogaStyle(yn, { ...style, width: style.width ?? "100%" });
-			yn.setHeight(label ? 2 : 1);
-			return { kind: "slider", ast: node, style: { ...style, color: style.color ?? palette.accent, backgroundColor: bg }, evalProps, yoga: yn, children: [], focused };
-		}
-
-		if (tag === "Checkbox" || tag === "Switch") {
-			const checked = Boolean(evalProps.checked);
-			const label = String(evalProps.label ?? "") || collectInlineText(node.children, scope);
-			const onChange = typeof evalProps.onChange === "string" ? evalProps.onChange : "";
-			const focused = focusedControlId === node.id;
-			controls.push({
-				id: node.id,
-				kind: tag === "Checkbox" ? "checkbox" : "switch",
-				label: label || tag,
-				activate: () => {
-					if (onChange) runHandler(onChange, !checked, scope, setters);
-				},
-			});
-			const glyph = tag === "Checkbox" ? (checked ? "[✓]" : "[ ]") : checked ? "(●─)" : "(─○)";
-			const txt = `${focused ? "▸ " : ""}${glyph} ${label}`;
-			applyYogaStyle(yn, style);
-			attachTextMeasure(yn, txt);
-			return { kind: tag === "Checkbox" ? "checkbox" : "switch", ast: node, style: { ...style, color: checked ? palette.success : fg, backgroundColor: bg }, evalProps, yoga: yn, children: [], text: txt, focused };
-		}
-
-		if (tag === "Tabs") {
-			const tabs = node.children.filter((c): c is ElementNode => c.type === "element" && c.tag === "Tab");
-			const tabItems = tabs.map((tab, idx) => {
-				const tp = evalNodeProps(tab, scope);
-				const value = String(tp.value ?? idx);
-				const label = String(tp.label ?? value);
-				return { value, label, node: tab };
-			});
-			const activeVal = String(evalProps.value ?? tabItems[0]?.value ?? "");
-			const onChange = typeof evalProps.onChange === "string" ? evalProps.onChange : "";
-			const focused = focusedControlId === node.id;
-			const activeIdx = Math.max(0, tabItems.findIndex((t) => t.value === activeVal));
-
-			if (tabItems.length > 0) {
-				controls.push({
-					id: node.id,
-					kind: "tabs",
-					label: "Tabs",
-					activate: () => {
-						if (!onChange) return;
-						const next = tabItems[(activeIdx + 1) % tabItems.length]!;
-						runHandler(onChange, next.value, scope, setters);
-					},
-					adjust: (delta) => {
-						if (!onChange) return;
-						const next = tabItems[(activeIdx + delta + tabItems.length) % tabItems.length]!;
-						runHandler(onChange, next.value, scope, setters);
-					},
-				});
-			}
-
-			applyYogaStyle(yn, { ...style, flexDirection: "column", gap: 1 });
-			// Child 0: clean 2-row tab header (labels + subtle underline indicator)
-			const barYn = Yoga.Node.create();
-			barYn.setHeight(2);
-			yn.insertChild(barYn, 0);
-
-			const children: LayoutBox[] = [
-				{ kind: "tabs", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: barYn, children: [], tabItems, activeTabValue: activeVal, focused },
-			];
-
-			const activeTab = tabItems[activeIdx]?.node;
-			if (activeTab) {
-				const panel = buildBox(activeTab, fg, bg);
-				yn.insertChild(panel.yoga, 1);
-				children.push(panel);
-			}
-			return { kind: "container", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children };
 		}
 
 		if (tag === "Newline" || tag === "br") {
@@ -979,88 +840,6 @@ export const renderCompiledToLines = (
 					break;
 				}
 
-				case "button": {
-					buf.drawText(x, y, w, box.text ?? "", {
-						fg: box.focused ? palette.bg : st.color ?? palette.accent,
-						bg: box.focused ? palette.accent : st.backgroundColor,
-						bold: true,
-					});
-					break;
-				}
-
-				case "checkbox":
-				case "switch": {
-					buf.drawText(x, y, w, box.text ?? "", {
-						fg: box.focused ? palette.accent : cellStyle.fg,
-						bg: st.backgroundColor,
-						bold: box.focused,
-					});
-					break;
-				}
-
-				case "slider": {
-					const label = String(box.evalProps.label ?? "");
-					const unit = String(box.evalProps.unit ?? "");
-					const min = Number(box.evalProps.min ?? 0);
-					const max = Number(box.evalProps.max ?? 100);
-					const val = Number(box.evalProps.value ?? min);
-					const pct = max === min ? 0 : Math.max(0, Math.min(1, (val - min) / (max - min)));
-					const readout = `${formatExprVal(val)}${unit}`;
-					let trackY = y;
-					if (label) {
-						const prefix = box.focused ? "▸ " : "";
-						buf.drawText(x, y, w - readout.length - 1, `${prefix}${label}`, {
-							fg: box.focused ? palette.accent : palette.muted,
-							bg: st.backgroundColor,
-							bold: box.focused,
-						});
-						buf.drawText(x + Math.max(0, w - readout.length), y, readout.length, readout, {
-							fg: palette.accent,
-							bg: st.backgroundColor,
-							bold: true,
-						});
-						trackY = y + 1;
-					}
-					const knobPos = Math.max(0, Math.min(w - 1, Math.round(pct * (w - 1))));
-					if (knobPos > 0) buf.drawText(x, trackY, knobPos, "━".repeat(knobPos), { fg: palette.accent, bg: st.backgroundColor });
-					buf.drawText(x + knobPos, trackY, 1, box.focused ? "◆" : "●", { fg: palette.text, bg: st.backgroundColor, bold: true });
-					if (knobPos + 1 < w) {
-						buf.drawText(x + knobPos + 1, trackY, w - knobPos - 1, "─".repeat(w - knobPos - 1), { fg: palette.border, bg: st.backgroundColor });
-					}
-					break;
-				}
-
-				case "tabs": {
-					const items = box.tabItems ?? [];
-					// Clean underline rule on row y + 1
-					if (h >= 2) {
-						buf.drawText(x, y + 1, w, "─".repeat(w), { fg: palette.border, bg: st.backgroundColor });
-					}
-					let cx = x;
-					if (box.focused) {
-						buf.drawText(cx, y, 2, "▸ ", { fg: palette.accent, bg: st.backgroundColor, bold: true });
-						cx += 2;
-					}
-					for (const item of items) {
-						const active = item.value === box.activeTabValue;
-						const label = item.label;
-						const lw = visibleWidth(label);
-						buf.drawText(cx, y, Math.max(0, x + w - cx), label, {
-							fg: active ? palette.text : palette.dim,
-							bg: st.backgroundColor,
-							bold: active,
-						});
-						if (active && h >= 2) {
-							buf.drawText(cx, y + 1, Math.max(0, x + w - cx), "━".repeat(lw), {
-								fg: palette.accent,
-								bg: st.backgroundColor,
-							});
-						}
-						cx += lw + 3;
-					}
-					break;
-				}
-
 				case "canvas": {
 					const grid = new BrailleGrid(w, h);
 					const labels: Array<{ lx: number; ly: number; text: string; fg?: string; bold?: boolean }> = [];
@@ -1143,7 +922,6 @@ export const renderCompiledToLines = (
 		paint(rootBox, 0, 0);
 		return {
 			lines: buf.toAnsiLines(rootWidth),
-			controls,
 			width: totalW,
 			height: totalH,
 			buffer: buf,
@@ -1154,20 +932,13 @@ export const renderCompiledToLines = (
 };
 
 /**
- * Standalone one-call renderer for external Node / CLI / OSS usage (zero Pi dependency).
+ * Standalone one-call renderer for external Node / CLI / OSS usage (zero host dependency).
  */
 export const renderJsx = (
 	source: string,
-	opts: { width?: number; theme?: ThemeInput; state?: Scope; id?: string; focusedControlId?: string } = {},
+	opts: { width?: number; theme?: ThemeInput; scope?: Scope; id?: string } = {},
 ): RenderResult => {
 	const compiled = compileStreamingJsx(source, opts.id ?? "ui");
-	const stateStore: Scope = opts.state ?? {};
-	const scope = computeScope(compiled, stateStore);
-	const setters: Setters = {};
-	for (const s of compiled.states) {
-		setters[s.setter] = (next: unknown) => {
-			stateStore[s.name] = next;
-		};
-	}
-	return renderCompiledToLines(compiled, scope, setters, opts.width ?? 76, opts.theme, opts.focusedControlId);
+	const scope = computeScope(compiled, opts.scope);
+	return renderCompiledToLines(compiled, scope, opts.width ?? 76, opts.theme);
 };

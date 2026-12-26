@@ -1316,13 +1316,13 @@ export const renderPlotElementToHdSvg = (
  */
 export const renderJsxToHdSvg = (
 	jsx: string,
-	opts: HdSvgOptions & { stateOverrides?: Record<string, unknown> } = {},
+	opts: HdSvgOptions & { scope?: Scope } = {},
 ): string => {
 	const compiled = compileStreamingJsx(jsx);
-	const scope = computeScope(compiled, opts.stateOverrides ?? {});
+	const scope = computeScope(compiled, opts.scope);
 	const plotNode = compiled.root.tag === "Plot" ? compiled.root : findFirstPlot(compiled.root.children);
 	if (!plotNode) {
-		const res = renderJsx(jsx, { width: 76, theme: opts.theme, stateOverrides: opts.stateOverrides });
+		const res = renderJsx(jsx, { width: 76, theme: opts.theme, scope: opts.scope });
 		return res.buffer.toSvg({ bg: getThemePalette(opts.theme).bg, fg: getThemePalette(opts.theme).text });
 	}
 	return renderPlotElementToHdSvg(plotNode, scope, opts);

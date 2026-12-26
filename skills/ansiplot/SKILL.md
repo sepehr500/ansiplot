@@ -1,15 +1,16 @@
 ---
 name: ansiplot
-description: Render streaming terminal visualizations, Observable Plot–inspired <Plot> charts (ANSI or hd:true Retina Kitty Graphics), diagrams, tables, and interactive useState controls inline using the `ui` tool. Load before calling `ui` for data charts, dashboards, multi-series curves, histograms, boxplots, heatmaps, small multiples, or interactive widgets.
+description: Render streaming terminal visualizations, Observable Plot–inspired <Plot> charts (ANSI or hd:true Retina Kitty Graphics), diagrams, and tables inline using the `ui` tool. Load before calling `ui` for data charts, dashboards, multi-series curves, histograms, boxplots, heatmaps, or small multiples.
 license: MIT
 ---
 
 # ansiplot (`ui` tool)
 
-Call `ui({ jsx, title?, hd? })` to render progressive JSX inline inside the terminal (Yoga Flexbox + 2D ANSI cell buffer, or Retina vector Kitty Graphics when `hd: true`).
+Call `ui({ jsx, title?, hd? })` to render progressive stateless JSX inline inside the terminal (Yoga Flexbox + 2D ANSI cell buffer, or Retina vector Kitty Graphics when `hd: true`).
 
 - Pass **`hd: true`** for `<Plot>` data charts when anti-aliased curves, translucent confidence bands, rounded bars, or smooth gradient colorbars help. It streams in ANSI while tokens arrive, upgrades to Retina HD Kitty Graphics when settled (in Ghostty/Herdr/Kitty/WezTerm), and auto-falls back to ANSI elsewhere.
-- When `<Plot>` is wrapped inside a `<Card>` with sibling KPIs (`<Metric>`), `<Switch>`, `<Slider>`, or `<Divider>`, `hd: true` renders a **hybrid layout**: crisp ANSI cards/controls above and below + Retina HD Kitty `<Plot>` embedded in the middle.
+- When `<Plot>` is wrapped inside a `<Card>` with sibling KPIs (`<Metric>`), `<Row>`, or `<Divider>`, `hd: true` renders a **hybrid layout**: crisp ANSI cards above and below + Retina HD Kitty `<Plot>` embedded in the middle.
+- Keep visuals **read-only and immediately scannable** (no buttons/sliders/tabs — use small multiples `fx`/`fy` or stacked `<Plot>` cards when showing multiple views).
 
 ## Visual Taste
 - Prefer `<Card title="...">` over loud colored wireframe boxes.
@@ -63,12 +64,5 @@ One `<Plot>` container owns shared scales, ticks, legends, and `fx`/`fy` small-m
   - `<Canvas width={50} height={10}>` (2×4 Braille coords `0..(w*2-1)` × `0..(h*4-1)`): `<Line>`, `<Circle>`, `<Ellipse>`, `<Rect>`, `<Arc>`, `<Polyline>`, `<Dot>`, `<Label>`.
   - `<PixelCanvas width={32} height={8}>` (1×2 RGB): `<Rect>`, `<Circle>`, `<Label>`.
 
-## Reactive State & Sandbox Expressions
-Put `const [x, setX] = useState(init)` and derived `const` lines (including helper arrow functions, `.map()`, `.filter()`, `.slice()`, spread `...`, `Math.*`, `range()`, `sum()`, `mean()`, `median()`, template literals) before JSX:
-
-- `<Slider label="..." value={x} min={0} max={100} step={5} unit="k" onChange={setX} />`
-- `<Switch label="Show °C" checked={b} onChange={setB} />` / `<Checkbox label="..." checked={b} onChange={setB} />`
-- `<Button onClick={() => setX(x + 1)}>Increment</Button>`
-- `<Tabs value={t} onChange={setT}><Tab value="a" label="A">...</Tab></Tabs>`
-
-Users interact via `/ui` or `Alt+U` (press `g` to toggle ANSI ↔ HD Kitty, `r` for raw JSX, `[` / `]` to switch cards).
+## Pure Data Expressions
+Leading `const` declarations before JSX support pure data transforms: helper arrow functions, `.map()`, `.filter()`, `.flatMap()`, `.slice()`, `.concat()`, spread `...`, `Math.*`, `range()`, `sum()`, `mean()`, `median()`, and template literals.

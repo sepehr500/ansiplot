@@ -15,14 +15,12 @@ export type GalleryCategory =
 	| "Distributions"
 	| "Correlations"
 	| "Small Multiples"
-	| "Interactive"
 	| "Diagrams & Layout";
 
 export interface GalleryCheckContext {
 	plain: string;
 	lines: string[];
 	width: number;
-	controlsCount: number;
 }
 
 export interface GalleryItem {
@@ -452,40 +450,7 @@ const commits = range(40).map((i) => ({
 		assert: (ctx) => mustInclude(ctx, "Prod", "Staging", "Hour"),
 	},
 
-	// ---------- 6. INTERACTIVE ----------
-	{
-		id: "interactive-simulator",
-		category: "Interactive",
-		title: "Interactive Threshold & Scenario Simulator",
-		description: "Reactive useState + <Slider> + <Switch> live-updating a <Plot> threshold and KPIs.",
-		jsx: `const [target, setTarget] = useState(40)
-const [showBand, setShowBand] = useState(true)
-const pts = [
-  { m: 1, v: 22, lo: 18, hi: 26 }, { m: 2, v: 29, lo: 24, hi: 34 },
-  { m: 3, v: 34, lo: 29, hi: 39 }, { m: 4, v: 43, lo: 37, hi: 49 },
-  { m: 5, v: 51, lo: 45, hi: 57 }, { m: 6, v: 58, lo: 51, hi: 65 }
-]
-const above = pts.filter((p) => p.v >= target).length
-<Card>
-  <Box flexDirection="row" justifyContent="space-between">
-    <Text bold>Target Attainment Simulator</Text>
-    <Badge color={above >= 3 ? "success" : "warning"}>{above}/6 months ≥ {target}</Badge>
-  </Box>
-  <Slider label="Target threshold" value={target} min={20} max={60} step={5} unit="k" onChange={setTarget} />
-  <Switch label="Show confidence band" checked={showBand} onChange={setShowBand} />
-  <Plot data={pts} height={10} grid y={{ prefix: "$", unit: "k", zero: true }}>
-    <AreaY x="m" y1="lo" y2="hi" fill="accent" opacity={showBand ? 0.22 : 0} />
-    <RuleY y={target} label={\`Target \${target}k\`} stroke="blue" />
-    <LineY x="m" y="v" stroke="accent" marker />
-  </Plot>
-</Card>`,
-		assert: (ctx) => {
-			mustInclude(ctx, "Target Attainment Simulator", "Target 40k");
-			if (ctx.controlsCount < 2) throw new Error(`Expected >=2 interactive controls, got ${ctx.controlsCount}`);
-		},
-	},
-
-	// ---------- 7. DIAGRAMS & LAYOUT ----------
+	// ---------- 6. DIAGRAMS & LAYOUT ----------
 	{
 		id: "diagrams-suite",
 		category: "Diagrams & Layout",

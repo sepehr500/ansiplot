@@ -22,10 +22,9 @@ export {
 	type CompiledJsx,
 	type DerivedDecl,
 	type ElementNode,
-	type StateDecl,
 } from "./core/compiler.ts";
-export { evalExpr, formatExprVal, runHandler, type Scope, type Setters } from "./core/expr.ts";
-export { renderCompiledToLines, renderJsx, type InteractiveControl, type RenderResult } from "./core/layout.ts";
+export { evalExpr, formatExprVal, type Scope } from "./core/expr.ts";
+export { renderCompiledToLines, renderJsx, type RenderResult } from "./core/layout.ts";
 export {
 	DEFAULT_DARK_PALETTE,
 	DEFAULT_LIGHT_PALETTE,

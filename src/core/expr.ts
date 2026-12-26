@@ -1,11 +1,10 @@
 /**
- * Zero-capability recursive-descent expression & state-action sandbox for streaming Ink JSX.
- * No eval(), no Function(), no globalThis, no host I/O.
+ * Zero-capability recursive-descent expression sandbox for streaming ansiplot JSX.
+ * Pure & stateless: no eval(), no Function(), no globalThis, no host I/O.
  */
 
 export type ExprVal = unknown;
 export type Scope = Record<string, ExprVal>;
-export type Setters = Record<string, (val: ExprVal) => void>;
 
 type TokKind = "num" | "str" | "tpl" | "ident" | "op" | "punct" | "eof";
 interface Token {
@@ -203,12 +202,12 @@ export const formatExprVal = (v: unknown): string => {
 	return String(v);
 };
 
-export const evalExpr = (src: string, scope: Scope = {}, setters: Setters = {}): unknown => {
+export const evalExpr = (src: string, scope: Scope = {}): unknown => {
 	if (!src || !src.trim()) return undefined;
-	return evalTokens(tokenize(src), scope, setters);
+	return evalTokens(tokenize(src), scope);
 };
 
-const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, callDepth = 0): unknown => {
+const evalTokens = (tokens: Token[], scope: Scope = {}, callDepth = 0): unknown => {
 	let pos = 0;
 
 	const peek = (offset = 0): Token => tokens[pos + offset] ?? { kind: "eof", value: "" };
@@ -282,7 +281,7 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, c
 			for (let i = 0; i < capturedParams.length; i++) {
 				localScope[capturedParams[i]!] = args[i];
 			}
-			return evalTokens(bodyTokens, localScope, setters, callDepth + 1);
+			return evalTokens(bodyTokens, localScope, callDepth + 1);
 		};
 	};
 
@@ -473,7 +472,7 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, c
 		if (t.kind === "tpl") {
 			consume();
 			const parts = t.value as Array<{ type: "lit" | "expr"; value: string }>;
-			return parts.map((p) => (p.type === "lit" ? p.value : formatExprVal(evalExpr(p.value, scope, setters)))).join("");
+			return parts.map((p) => (p.type === "lit" ? p.value : formatExprVal(evalExpr(p.value, scope)))).join("");
 		}
 		if (t.kind === "punct" && t.value === "(") {
 			consume();
@@ -540,10 +539,6 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, c
 			}
 			if (match("punct", "(")) {
 				const args = parseArgs();
-				if (Object.prototype.hasOwnProperty.call(setters, name)) {
-					setters[name]!(args[0]);
-					return args[0];
-				}
 				if (Object.prototype.hasOwnProperty.call(scope, name) && typeof scope[name] === "function") {
 					if (callDepth >= 32) return undefined;
 					return (scope[name] as (...a: unknown[]) => unknown)(...args);
@@ -574,27 +569,5 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, c
 		return parseTernary();
 	} catch {
 		return undefined;
-	}
-};
-
-export const runHandler = (handlerSrc: string, argValue: unknown, scope: Scope, setters: Setters): void => {
-	const trimmed = handlerSrc.trim();
-	if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(trimmed)) {
-		if (Object.prototype.hasOwnProperty.call(setters, trimmed)) {
-			setters[trimmed]!(argValue);
-		}
-		return;
-	}
-	const arrow = trimmed.match(/^(?:\(([^)]*)\)|([a-zA-Z_$][a-zA-Z0-9_$]*))\s*=>\s*([\s\S]+)$/);
-	const paramName = arrow ? (arrow[1] ?? arrow[2] ?? "").trim().split(",")[0]?.trim() : null;
-	let body = arrow ? arrow[3]!.trim() : trimmed;
-	if (body.startsWith("{") && body.endsWith("}")) body = body.slice(1, -1).trim();
-
-	const localScope: Scope = { ...scope };
-	if (paramName) localScope[paramName] = argValue;
-
-	for (const stmt of body.split(";")) {
-		const s = stmt.trim();
-		if (s) evalExpr(s, localScope, setters);
 	}
 };

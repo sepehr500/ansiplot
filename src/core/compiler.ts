@@ -1,11 +1,10 @@
 /**
- * Streaming Auto-Closing Ink / HTML+CSS JSX Compiler.
+ * Streaming Auto-Closing JSX Compiler for ansiplot.
  *
- * Accepts ANY prefix [0..k] of streaming JSX (plus optional leading `useState` / `const` lines):
+ * Accepts ANY prefix [0..k] of streaming JSX (plus optional leading `const` data declarations):
  *   - Drops incomplete trailing opening tags (`<Box borderStyle="ro...`) cleanly
  *   - Drops incomplete trailing `{expr` interpolations cleanly
  *   - Auto-closes all remaining open tags in LIFO order
- *   - Assigns deterministic stable keys so user state survives streaming updates
  */
 
 import { evalExpr, type Scope } from "./expr.ts";
@@ -32,19 +31,12 @@ export interface ExprNode {
 
 export type AstNode = ElementNode | TextNode | ExprNode;
 
-export interface StateDecl {
-	name: string;
-	setter: string;
-	initExpr: string;
-}
-
 export interface DerivedDecl {
 	name: string;
 	expr: string;
 }
 
 export interface CompiledJsx {
-	states: StateDecl[];
 	derived: DerivedDecl[];
 	root: ElementNode;
 	autoClosedCount: number;
@@ -209,7 +201,6 @@ const findTagEnd = (src: string, start: number): number => {
 };
 
 export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJsx => {
-	const states: StateDecl[] = [];
 	const derived: DerivedDecl[] = [];
 
 	// Split leading const/let declarations (including multi-line arrays/objects!) from JSX body
@@ -289,20 +280,10 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 
 	for (const rawDecl of declChunks) {
 		const line = rawDecl.replace(/;$/, "").trim();
-		const hook = line.match(
-			/^(?:const|let)\s+\[\s*([a-zA-Z_$][\w$]*)\s*,\s*([a-zA-Z_$][\w$]*)\s*\]\s*=\s*useState\(([\s\S]*)\)$/,
-		);
-		if (hook) {
-			const [, name, setter, initExpr] = hook;
-			if (name && setter && initExpr !== undefined && !states.some((s) => s.name === name)) {
-				states.push({ name, setter, initExpr: initExpr.trim() });
-			}
-			continue;
-		}
 		const decl = line.match(/^(?:const|let)\s+([a-zA-Z_$][\w$]*)\s*=\s*([\s\S]+)$/);
 		if (decl) {
 			const [, name, expr] = decl;
-			if (name && expr && !expr.startsWith("useState(")) {
+			if (name && expr) {
 				derived.push({ name, expr: expr.trim() });
 			}
 		}
@@ -420,20 +401,14 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 	}
 
 	return {
-		states,
 		derived,
 		root,
 		autoClosedCount: Math.max(0, stack.length - 1),
 	};
 };
 
-export const computeScope = (compiled: CompiledJsx, stateStore: Scope): Scope => {
-	for (const s of compiled.states) {
-		if (!Object.prototype.hasOwnProperty.call(stateStore, s.name)) {
-			stateStore[s.name] = evalExpr(s.initExpr, stateStore);
-		}
-	}
-	const scope: Scope = { ...stateStore };
+export const computeScope = (compiled: CompiledJsx, bindings: Scope = {}): Scope => {
+	const scope: Scope = { ...bindings };
 	for (const d of compiled.derived) {
 		scope[d.name] = evalExpr(d.expr, scope);
 	}

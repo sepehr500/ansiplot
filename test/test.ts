@@ -128,7 +128,7 @@ for (const item of GALLERY) {
 		if (w >= 76 && item.assert) {
 			const plain = res.lines.map(stripAnsi).join("\n");
 			try {
-				item.assert({ plain, lines: res.lines, width: w, controlsCount: res.controls.length });
+				item.assert({ plain, lines: res.lines, width: w });
 			} catch (err) {
 				throw new Error(`[${item.id}] @${w} assertion failed: ${(err as Error).message}\n${plain}`);
 			}
@@ -145,38 +145,14 @@ for (const item of GALLERY) {
 	const step = Math.max(11, Math.floor(item.jsx.length / 25));
 	for (let k = 0; k <= item.jsx.length; k += step) {
 		const compiled = compileStreamingJsx(item.jsx.slice(0, k), item.id);
-		const scope = computeScope(compiled, {});
-		const res = renderCompiledToLines(compiled, scope, {}, 76);
+		const scope = computeScope(compiled);
+		const res = renderCompiledToLines(compiled, scope, 76);
 		assert.ok(Array.isArray(res.lines));
 		totalPrefixes++;
 	}
 }
 
-// 5. Interactive state transition verification (Slider & Switch actually mutate rendered output!)
-{
-	const sim = GALLERY.find((g) => g.id === "interactive-simulator")!;
-	const state: Scope = {};
-	const before = renderJsx(sim.jsx, { width: 76, state, id: sim.id });
-	const beforePlain = before.lines.map(stripAnsi).join("\n");
-	assert.ok(beforePlain.includes("Target 40k"));
-
-	// Adjust slider +1 step (+5)
-	const slider = before.controls.find((c) => c.kind === "slider");
-	assert.ok(slider?.adjust, "Expected interactive slider control");
-	slider.adjust(1);
-
-	const after = renderJsx(sim.jsx, { width: 76, state, id: sim.id });
-	const afterPlain = after.lines.map(stripAnsi).join("\n");
-	assert.ok(afterPlain.includes("Target 45k"), `Expected slider adjustment to update plot to Target 45k`);
-
-	// Toggle switch
-	const sw = after.controls.find((c) => c.kind === "switch");
-	assert.ok(sw, "Expected interactive switch control");
-	sw.activate();
-	assert.equal(state.showBand, false);
-}
-
-// 6. Verify light theme palette, True HD Vector SVG, and Kitty Graphics protocol encoding
+// 5. Verify light theme palette, True HD Vector SVG, and Kitty Graphics protocol encoding
 {
 	const res = renderJsx(GALLERY[0]!.jsx, { width: 76, theme: { appearance: "light" } });
 	assert.ok(res.lines.length >= 10);
@@ -199,5 +175,5 @@ for (const item of GALLERY) {
 }
 
 console.log(
-	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, interactive state, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
+	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
 );

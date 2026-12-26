@@ -11,7 +11,7 @@ Zero React. Zero browser. **One runtime dependency (`yoga-layout`)**. Works as a
   <img src="./docs/gallery/tukey-box-x.svg" alt="Tukey Box-and-Whisker Plot" width="49%" />
 </p>
 
-> **[Browse all 23 visualizations + JSX source in the Gallery →](./docs/GALLERY.md)**
+> **[Browse all 22 visualizations + JSX source in the Gallery →](./docs/GALLERY.md)**
 
 ---
 
@@ -21,8 +21,8 @@ Most terminal chart libraries are either rigid single-chart ASCII utilities or h
 
 1. **Grammar of Graphics (`<Plot>`):** Inspired by [Observable Plot](https://observablehq.github.io/plot/). One `<Plot>` container owns shared scales (`linear`, `log`, `symlog`, `time`, `band`, `point`, `categorical`/`sequential`/`diverging`/`threshold` color), 1-2-5 nice ticks, UTC calendar ticks, legends, and small-multiple facets (`fx`/`fy`), while composable marks (`<LineY>`, `<AreaY>`, `<BarX>`, `<BarY>`, `<RectY>`, `<Dot>`, `<BoxX>`, `<BoxY>`, `<Cell>`, `<RuleX>`, `<RuleY>`, `<TickX>`, `<Link>`, `<TextMark>`) layer in shared data space.
 2. **Terminal-native sub-cell precision:** Fractional ⅛-block horizontal (`▏▎▍▌▋▊▉█`) and vertical (`▁▂▃▄▅▆▇█`) bars with seamless dual-color stacked boundaries, unbroken box-drawing curves, 2×4 Braille scatter/lines, 1×2 RGB half-block pixels, and luminance-checked text contrast.
-3. **Streaming prefix-safe JSX + zero-capability sandbox:** Accepts *any* partial `[0..k]` token slice cleanly (auto-closing open tags in LIFO order) and evaluates expressions, `.map()`/`.filter()`, and reactive `useState` controls with zero `eval()` or `Function()`.
-4. **Yoga Flexbox + vector SVG export:** Compose charts alongside `<Card>`, `<Table>`, `<Flow>`, `<Timeline>`, `<Tree>`, `<Slider>`, and `<Tabs>` — and export any rendered `CellBuffer` straight to crisp SVG via `buffer.toSvg()`.
+3. **Streaming prefix-safe JSX + zero-capability sandbox:** Accepts *any* partial `[0..k]` token slice cleanly (auto-closing open tags in LIFO order) and evaluates pure data transforms (arrow helpers, `.map()`, `.filter()`, spread `...`, math/stats) with zero `eval()`, `Function()`, or mutable state.
+4. **Yoga Flexbox + Retina HD Kitty / SVG export:** Compose charts alongside `<Card>`, `<Metric>`, `<Table>`, `<Flow>`, `<Timeline>`, and `<Tree>` — and export any chart to crisp ANSI SVG, true anti-aliased Retina Vector SVG, or inline **Kitty Graphics Protocol** PNGs.
 
 ---
 
@@ -67,14 +67,14 @@ pi install git:github.com/sepehr500/ansiplot
 ```
 
 Registers:
-- **`ui` tool** — streams progressive `<Plot>` visualizations, diagrams, and interactive controls inline in the chat transcript
-- **`/ui gallery [filter]`** — browse all 20 interactive gallery examples inside Pi
-- **`/ui` / `Alt+U`** — focus sliders, tabs, switches, and inspect raw JSX (`r`)
+- **`ui` tool** — streams progressive `<Plot>` visualizations, diagrams, and tables inline (ANSI or `hd: true` Retina Kitty Graphics; zero system-prompt injection via on-demand `skills/ansiplot/SKILL.md`)
+- **`/ui gallery [filter]`** — browse all 22 gallery examples inside Pi (press `g` to flip ANSI ↔ HD Kitty, `r` for raw JSX)
+- **`/ui` / `Alt+U`** — inspect rendered session visualizations in ANSI or HD Kitty
 
 ### CLI Gallery (ANSI & Retina HD Kitty Graphics)
 
 ```bash
-npx ansiplot --list                     # List all 23 gallery archetypes
+npx ansiplot --list                     # List all 22 gallery archetypes
 npx ansiplot --filter box               # Print matching truecolor ANSI charts to stdout
 npx ansiplot --kitty --filter band      # Render Retina HD Kitty Graphics in Ghostty / Kitty / WezTerm
 npx ansiplot --export ./docs            # Regenerate ANSI SVGs + GALLERY.md
@@ -91,7 +91,7 @@ Write `<Plot>` JSX **once** — render it two ways:
 
 ## Gallery Highlights
 
-Every example in [`src/gallery.ts`](./src/gallery.ts) is **single-source-of-truth**: it powers `npm test` (multi-width bounds, streaming prefix-safety, interactive state assertions), `ansiplot --export`, and `/ui gallery`.
+Every example in [`src/gallery.ts`](./src/gallery.ts) is **single-source-of-truth**: it powers `npm test` (multi-width bounds, streaming prefix-safety, ANSI & HD vector assertions), `ansiplot --export`, and `/ui gallery`.
 
 | Category | Examples |
 | --- | --- |
@@ -100,9 +100,9 @@ Every example in [`src/gallery.ts`](./src/gallery.ts) is **single-source-of-trut
 | **Distributions** | Histogram (`binX`), Stacked Histogram, Horizontal & Vertical Tukey Box-and-Whisker (`BoxX`/`BoxY`) |
 | **Correlations** | Categorized Scatterplot + Callout, 90-pt Braille Scatter Cloud, 2D RdBu Heatmap (`Cell label`), Log-Scale Scaling Law (`10 → 1M`), Sequential Greens Activity Matrix |
 | **Small Multiples** | Horizontal `fx` Facets, Vertical `fy` Facets |
-| **Interactive & Diagrams** | Live `Slider`/`Switch` Threshold Simulator, `<Flow>` + `<Timeline>` + `<Tree>` |
+| **Diagrams & Layout** | `<Flow>` + `<Timeline>` + `<Tree>` |
 
-See all 23 rendered charts with JSX source in **[`docs/GALLERY.md`](./docs/GALLERY.md)**.
+See all 22 rendered charts with JSX source in **[`docs/GALLERY.md`](./docs/GALLERY.md)**.
 
 ---
 
