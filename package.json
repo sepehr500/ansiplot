@@ -7,7 +7,7 @@
   "author": "Sepehr Sobhani",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sepehr500/ansiplot.git"
+    "url": "git+https://github.com/sepehr500/ansiplot.git"
   },
   "homepage": "https://github.com/sepehr500/ansiplot#readme",
   "keywords": [
@@ -35,7 +35,7 @@
     }
   },
   "bin": {
-    "ansiplot": "./dist/cli.js"
+    "ansiplot": "dist/cli.js"
   },
   "pi": {
     "extensions": [
