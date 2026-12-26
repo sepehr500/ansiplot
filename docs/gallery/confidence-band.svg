@@ -13,7 +13,9 @@
 <rect x="14.0" y="99.0" width="381.1" height="17.5" fill="#15222c"/>
 <rect x="394.7" y="99.0" width="210.9" height="17.5" fill="#423f33"/>
 <rect x="605.3" y="99.0" width="24.6" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="116.0" width="616.0" height="17.5" fill="#15222c"/>
+<rect x="14.0" y="116.0" width="291.9" height="17.5" fill="#15222c"/>
+<rect x="305.6" y="116.0" width="202.8" height="17.5" fill="#423f33"/>
+<rect x="508.1" y="116.0" width="121.8" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="133.0" width="97.5" height="17.5" fill="#15222c"/>
 <rect x="111.2" y="133.0" width="267.7" height="17.5" fill="#423f33"/>
 <rect x="378.5" y="133.0" width="251.4" height="17.5" fill="#15222c"/>
@@ -102,7 +104,8 @@
 <text x="86.9" y="129.3" fill="#7d8690" xml:space="preserve">┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄</text>
 <text x="378.5" y="129.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
 <text x="451.4" y="129.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
-<text x="459.5" y="129.3" fill="#7d8690" xml:space="preserve">┄┄┄┄┄┄ Target $35k</text>
+<text x="459.5" y="129.3" fill="#7d8690" xml:space="preserve">┄┄┄┄┄┄</text>
+<text x="516.2" y="129.3" fill="#7d8690" xml:space="preserve">Target $35k</text>
 <text x="159.8" y="146.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
 <text x="232.7" y="146.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
 <text x="305.6" y="146.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>

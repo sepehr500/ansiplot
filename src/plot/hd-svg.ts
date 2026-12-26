@@ -207,7 +207,7 @@ const renderPlotHdSvgFromMarks = (
 
 		const isLiteralCoord = (v: unknown): boolean => {
 			if (typeof v === "number") return true;
-			if (typeof v === "string" && parseTimeValue(v) !== undefined) {
+			if (typeof v === "string" && v.length > 0) {
 				return !rows.some((r) => Object.prototype.hasOwnProperty.call(r, v));
 			}
 			return false;
@@ -411,13 +411,20 @@ const renderPlotHdSvgFromMarks = (
 			}
 		}
 
-		for (const v of xs) if (v !== undefined) xRawValues.push(v);
-		for (const v of x1s) if (v !== undefined) xRawValues.push(v);
-		for (const v of x2s) if (v !== undefined) xRawValues.push(v);
+		const isAnnotationMark = tag === "RuleX" || tag === "RuleY" || tag === "TextMark";
+		const pushDomainVal = (arr: unknown[], v: unknown) => {
+			if (v === undefined || v === null) return;
+			if (isAnnotationMark && typeof v === "string" && parseTimeValue(v) === undefined) return;
+			arr.push(v);
+		};
+
+		for (const v of xs) pushDomainVal(xRawValues, v);
+		for (const v of x1s) pushDomainVal(xRawValues, v);
+		for (const v of x2s) pushDomainVal(xRawValues, v);
 		if (!pm.stackY) {
-			for (const v of ys) if (v !== undefined) yRawValues.push(v);
-			for (const v of y1s) if (v !== undefined) yRawValues.push(v);
-			for (const v of y2s) if (v !== undefined) yRawValues.push(v);
+			for (const v of ys) pushDomainVal(yRawValues, v);
+			for (const v of y1s) pushDomainVal(yRawValues, v);
+			for (const v of y2s) pushDomainVal(yRawValues, v);
 		}
 
 		const cChan = fillParsed.channel ?? strokeParsed.channel;
@@ -811,6 +818,7 @@ const renderPlotHdSvgFromMarks = (
 			};
 
 			const deferredLabels: string[] = [];
+			const placedRuleLabelBoxes: Array<{ x0: number; x1: number; y: number }> = [];
 
 			// Paint marks in declared layer order
 			for (const pm of prepared) {
@@ -827,7 +835,13 @@ const renderPlotHdSvgFromMarks = (
 						const dash = mp.solid || isZero ? "" : ' stroke-dasharray="4 3"';
 						out.push(`<line x1="${pX.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(pX + pW).toFixed(1)}" y2="${ry.toFixed(1)}" stroke="${col}" stroke-width="${isZero ? 1.3 : 1.2}"${dash}/>`);
 						if (typeof mp.label === "string" && mp.label) {
-							deferredLabels.push(`<text x="${(pX + pW - 4).toFixed(1)}" y="${(ry - 5).toFixed(1)}" text-anchor="end" fill="${col}" font-family="${font}" font-size="11" font-weight="500">${esc(mp.label)}</text>`);
+							const lblW = mp.label.length * 6.4 + 8;
+							const lx = pX + pW - 4 - lblW;
+							const ly = ry - 5;
+							deferredLabels.push(
+								`<rect x="${lx.toFixed(1)}" y="${(ly - 11).toFixed(1)}" width="${lblW.toFixed(1)}" height="14" rx="3" fill="${palette.bg}" fill-opacity="0.78"/>` +
+									`<text x="${(pX + pW - 8).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="end" fill="${col}" font-family="${font}" font-size="11" font-weight="500">${esc(mp.label)}</text>`,
+							);
 						}
 					}
 					continue;
@@ -840,12 +854,24 @@ const renderPlotHdSvgFromMarks = (
 						const rx = scalePos(xScale, xs[i]);
 						if (rx === undefined) continue;
 						const isZero = Number(xs[i]) === 0 && !pm.strokeLiteral && !mp.label;
-						const col = pm.strokeLiteral ?? (isZero ? palette.muted : palette.dim);
+						const col = pm.strokeLiteral ?? (isZero ? palette.muted : palette.text);
+						const lineCol = pm.strokeLiteral ?? palette.muted;
 						const dash = mp.solid || isZero ? "" : ' stroke-dasharray="4 3"';
-						out.push(`<line x1="${rx.toFixed(1)}" y1="${pY.toFixed(1)}" x2="${rx.toFixed(1)}" y2="${(pY + pH).toFixed(1)}" stroke="${col}" stroke-width="${isZero ? 1.3 : 1.2}"${dash}/>`);
+						out.push(`<line x1="${rx.toFixed(1)}" y1="${pY.toFixed(1)}" x2="${rx.toFixed(1)}" y2="${(pY + pH).toFixed(1)}" stroke="${lineCol}" stroke-opacity="0.85" stroke-width="${isZero ? 1.3 : 1.25}"${dash}/>`);
 						if (typeof mp.label === "string" && mp.label) {
-							const nearRight = rx > pX + pW * 0.72;
-							deferredLabels.push(`<text x="${(nearRight ? rx - 6 : rx + 6).toFixed(1)}" y="${(pY + 13).toFixed(1)}" text-anchor="${nearRight ? "end" : "start"}" fill="${col}" font-family="${font}" font-size="11" font-weight="500">${esc(mp.label)}</text>`);
+							const nearRight = rx > pX + pW * 0.75;
+							const lblW = mp.label.length * 6.5 + 10;
+							const x0 = nearRight ? rx - 5 - lblW : rx + 5;
+							const x1 = x0 + lblW;
+							let ly = pY + 13;
+							while (placedRuleLabelBoxes.some((b) => Math.abs(b.y - ly) < 15 && !(x1 < b.x0 - 4 || x0 > b.x1 + 4))) {
+								ly += 16;
+							}
+							placedRuleLabelBoxes.push({ x0, x1, y: ly });
+							deferredLabels.push(
+								`<rect x="${x0.toFixed(1)}" y="${(ly - 11).toFixed(1)}" width="${lblW.toFixed(1)}" height="15" rx="3" fill="${palette.bg}" fill-opacity="0.82"/>` +
+									`<text x="${(x0 + 5).toFixed(1)}" y="${ly.toFixed(1)}" fill="${col}" font-family="${font}" font-size="10.5" font-weight="600">${esc(mp.label)}</text>`,
+							);
 						}
 					}
 					continue;
@@ -909,11 +935,12 @@ const renderPlotHdSvgFromMarks = (
 						const stacked = pm.stackX?.get(i);
 						const v1 = stacked ? stacked[0] : x1s ? Number(x1s[i]) : 0;
 						const v2 = stacked ? stacked[1] : x2s ? Number(x2s[i]) : Number(xs[i]);
+						if (!Number.isFinite(v1) || !Number.isFinite(v2) || Math.abs(v2 - v1) <= 1e-12) continue;
 						const px1 = scalePos(xScale, v1);
 						const px2 = scalePos(xScale, v2);
 						if (px1 === undefined || px2 === undefined) continue;
-						const left = Math.min(px1, px2);
 						const bw = Math.max(1.5, Math.abs(px2 - px1));
+						const left = px2 >= px1 ? px1 : px1 - bw;
 						const col = rowColor(pm, i, false);
 						out.push(`<rect x="${left.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${col}"/>`);
 						if (showLabels && !pm.stackX) {
@@ -968,11 +995,12 @@ const renderPlotHdSvgFromMarks = (
 						const stacked = pm.stackY?.get(i);
 						const v1 = stacked ? stacked[0] : y1s ? Number(y1s[i]) : 0;
 						const v2 = stacked ? stacked[1] : y2s ? Number(y2s[i]) : Number(ys[i]);
+						if (!Number.isFinite(v1) || !Number.isFinite(v2) || Math.abs(v2 - v1) <= 1e-12) continue;
 						const py1 = scalePos(yScale, v1);
 						const py2 = scalePos(yScale, v2);
 						if (py1 === undefined || py2 === undefined) continue;
-						const top = Math.min(py1, py2);
 						const bh = Math.max(1.5, Math.abs(py2 - py1));
+						const top = py2 <= py1 ? py1 - bh : py1;
 						const col = rowColor(pm, i, false);
 						out.push(`<rect x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${pm.stackY ? "0" : "2.5"}" fill="${col}"/>`);
 					}

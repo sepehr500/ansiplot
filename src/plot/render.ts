@@ -361,7 +361,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 
 		const isLiteralCoord = (v: unknown): boolean => {
 			if (typeof v === "number") return true;
-			if (typeof v === "string" && parseTimeValue(v) !== undefined) {
+			if (typeof v === "string" && v.length > 0) {
 				return !rows.some((r) => Object.prototype.hasOwnProperty.call(r, v));
 			}
 			return false;
@@ -628,6 +628,13 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 					return false;
 				})()));
 
+		const isAnnotationMark = tag === "RuleX" || tag === "RuleY" || tag === "TextMark";
+		const pushDomainVal = (arr: unknown[], v: unknown) => {
+			if (v === undefined || v === null) return;
+			if (isAnnotationMark && typeof v === "string" && parseTimeValue(v) === undefined) return;
+			arr.push(v);
+		};
+
 		if (shouldStackY) {
 			const keys = rows.map((_, i) => `${fxVals?.[i] ?? ""}\0${fyVals?.[i] ?? ""}\0${String(x1Vals ? `${x1Vals[i]}-${x2Vals?.[i]}` : xVals[i])}`);
 			const nums = yVals.map((v) => Number(v));
@@ -639,9 +646,9 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			}
 			if (stackOffset === "normalize" && yCfg.percent === undefined) yCfg.percent = true;
 		} else {
-			for (const v of yVals) if (v !== undefined && v !== null) yRawValues.push(v);
-			if (y1Vals) for (const v of y1Vals) if (v !== undefined && v !== null) yRawValues.push(v);
-			if (y2Vals) for (const v of y2Vals) if (v !== undefined && v !== null) yRawValues.push(v);
+			for (const v of yVals) pushDomainVal(yRawValues, v);
+			if (y1Vals) for (const v of y1Vals) pushDomainVal(yRawValues, v);
+			if (y2Vals) for (const v of y2Vals) pushDomainVal(yRawValues, v);
 		}
 
 		if (shouldStackX) {
@@ -655,9 +662,9 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 			}
 			if (stackOffset === "normalize" && xCfg.percent === undefined) xCfg.percent = true;
 		} else {
-			for (const v of xVals) if (v !== undefined && v !== null) xRawValues.push(v);
-			if (x1Vals) for (const v of x1Vals) if (v !== undefined && v !== null) xRawValues.push(v);
-			if (x2Vals) for (const v of x2Vals) if (v !== undefined && v !== null) xRawValues.push(v);
+			for (const v of xVals) pushDomainVal(xRawValues, v);
+			if (x1Vals) for (const v of x1Vals) pushDomainVal(xRawValues, v);
+			if (x2Vals) for (const v of x2Vals) pushDomainVal(xRawValues, v);
 		}
 
 		// Color / r / symbol domains
@@ -1190,7 +1197,11 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						const isZero = Number(ys[i]) === 0 && !pm.strokeLiteral && !mp.label;
 						const col = pm.strokeLiteral ?? (isZero ? palette.muted : palette.dim);
 						const ch = mp.solid || isZero ? "─" : "┄";
-						buf.drawText(pX, row, pW, ch.repeat(pW), { fg: col, bg: bgHex });
+						for (let c = pX; c < pX + pW; c++) {
+							const existing = buf.getCell(c, row);
+							if (existing && existing.ch !== " " && existing.ch !== "·") continue;
+							buf.setCell(c, row, ch, { fg: col, bg: existing?.bg ?? bgHex });
+						}
 						if (typeof mp.label === "string" && mp.label) {
 							const lbl = ` ${mp.label}`;
 							const lx = Math.max(pX, pX + pW - visibleWidth(lbl));
@@ -1213,7 +1224,14 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						const color = pm.strokeLiteral ?? (isZero ? palette.muted : palette.dim);
 						const ch = mp.solid || isZero ? "│" : "┆";
 						for (let r = pY; r < pY + pH; r++) {
-							buf.setCell(col, r, ch, { fg: color, bg: bgHex });
+							const existing = buf.getCell(col, r);
+							if (existing && /[█▇▆▅▄▃▂▁▀▌▍▎▏]/.test(existing.ch)) {
+								if (pm.strokeLiteral && existing.ch === "█" && existing.fg) {
+									buf.setCell(col, r, ch, { fg: color, bg: existing.fg });
+								}
+								continue;
+							}
+							buf.setCell(col, r, ch, { fg: color, bg: existing?.bg ?? bgHex });
 						}
 						if (typeof mp.label === "string" && mp.label) {
 							const lbl = ` ${mp.label}`;
@@ -1372,7 +1390,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						const stacked = pm.stackY?.get(i);
 						const v1 = stacked ? stacked[0] : y1s ? Number(y1s[i]) : 0;
 						const v2 = stacked ? stacked[1] : y2s ? Number(y2s[i]) : Number(ys[i]);
-						if (!Number.isFinite(v1) || !Number.isFinite(v2)) continue;
+						if (!Number.isFinite(v1) || !Number.isFinite(v2) || Math.abs(v2 - v1) <= 1e-12) continue;
 
 						const py1 = yBarEdge(v1);
 						const py2 = yBarEdge(v2);

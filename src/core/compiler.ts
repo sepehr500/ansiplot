@@ -262,7 +262,24 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 			}
 			if (depth === 0 && c === "\n") {
 				const soFar = source.slice(cursor, j).trimEnd();
-				if (soFar && !/[=+\-*/?,:([]$/.test(soFar)) {
+				// Peek past whitespace and single-line comments to detect chained continuations (e.g. `\n  .filter(...)\n  .map(...)`)
+				let peek = j + 1;
+				while (peek < srcLen) {
+					while (peek < srcLen && /\s/.test(source[peek]!)) peek++;
+					if (source.startsWith("//", peek)) {
+						const nl = source.indexOf("\n", peek);
+						peek = nl === -1 ? srcLen : nl + 1;
+						continue;
+					}
+					break;
+				}
+				const nextRest = source.slice(peek);
+				const prevContinues = /(?:[=+\-*/?,:(\[|&]|=>)$/.test(soFar);
+				const nextContinues =
+					/^(?:\.(?!\d)|\?\.|\?(?!\?)|:(?!:)|&&|\|\||\?\?|\+(?!\+)|-(?!-)|\*|\/(?!\/)|%|===|!==|==|!=|<=|>=)/.test(
+						nextRest,
+					);
+				if (soFar && !prevContinues && !nextContinues) {
 					j++;
 					break;
 				}

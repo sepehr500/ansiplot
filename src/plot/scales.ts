@@ -584,17 +584,32 @@ export const createBandScale = (
 
 	if (n > 0) {
 		if (totalCells < n * 3) {
-			// Tight discrete integer allocation (e.g. Y-axis rows or compact facet columns)
+			// Tight discrete integer allocation (e.g. Y-axis rows or dense X-axis categories)
 			const wantGap = padInner > 0 && totalCells >= 2 * n - 1;
 			const gap = wantGap ? 1 : 0;
 			const avail = totalCells - gap * Math.max(0, n - 1);
 			const baseSpan = Math.max(1, Math.floor(avail / n));
 			const used = baseSpan * n + gap * Math.max(0, n - 1);
-			const offset = Math.max(0, Math.floor((totalCells - used) * align));
-			for (let i = 0; i < n; i++) {
-				const st = Math.min(rMin + totalCells - 1, rMin + offset + i * (baseSpan + gap));
-				const sp = Math.max(1, Math.min(baseSpan, rMin + totalCells - st));
-				cellMap.set(domain[i]!, { start: st, span: sp, center: st + Math.floor((sp - 1) / 2) });
+			const wasted = totalCells - used;
+			if (n >= 4 && wasted > Math.max(4, Math.floor(totalCells * 0.2))) {
+				// Spread uniform-width bars edge-to-edge across full span instead of leaving huge empty gutters
+				const minSlot = Math.max(1, Math.floor(totalCells / n));
+				const barSpan = Math.max(1, minSlot - (padInner > 0 && minSlot >= 2 ? 1 : 0));
+				for (let i = 0; i < n; i++) {
+					const s0 = rMin + Math.floor((i * totalCells) / n);
+					const s1 = rMin + Math.floor(((i + 1) * totalCells) / n);
+					const slotW = Math.max(1, s1 - s0);
+					const sp = Math.min(barSpan, slotW);
+					const st = Math.min(rMin + totalCells - sp, s0 + Math.floor((slotW - sp) / 2));
+					cellMap.set(domain[i]!, { start: st, span: sp, center: st + Math.floor((sp - 1) / 2) });
+				}
+			} else {
+				const offset = Math.max(0, Math.floor(wasted * align));
+				for (let i = 0; i < n; i++) {
+					const st = Math.min(rMin + totalCells - 1, rMin + offset + i * (baseSpan + gap));
+					const sp = Math.max(1, Math.min(baseSpan, rMin + totalCells - st));
+					cellMap.set(domain[i]!, { start: st, span: sp, center: st + Math.floor((sp - 1) / 2) });
+				}
 			}
 		} else {
 			// Spacious proportional allocation (e.g. wide X-axis columns)

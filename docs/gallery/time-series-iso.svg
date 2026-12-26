@@ -3,29 +3,29 @@
 <g>
 <rect x="14.0" y="14.0" width="616.0" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="31.0" width="616.0" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="48.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="48.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="48.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="48.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="48.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="65.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="65.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="65.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="65.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="65.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="82.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="82.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="82.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="82.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="82.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="99.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="99.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="99.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="99.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="99.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="116.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="116.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="116.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="116.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="116.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="133.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="133.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="133.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="133.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="133.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="150.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="150.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="150.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="150.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="150.0" width="235.2" height="17.5" fill="#15222c"/>
-<rect x="14.0" y="167.0" width="283.9" height="17.5" fill="#15222c"/>
-<rect x="297.5" y="167.0" width="97.5" height="17.5" fill="#154347"/>
+<rect x="14.0" y="167.0" width="275.8" height="17.5" fill="#15222c"/>
+<rect x="289.4" y="167.0" width="105.6" height="17.5" fill="#154347"/>
 <rect x="394.7" y="167.0" width="235.2" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="184.0" width="616.0" height="17.5" fill="#15222c"/>
 <rect x="14.0" y="201.0" width="616.0" height="17.5" fill="#15222c"/>
@@ -93,8 +93,7 @@
 <text x="86.9" y="61.3" fill="#4a5050" xml:space="preserve">┤ · · · · ·</text>
 <text x="200.3" y="61.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
 <text x="248.9" y="61.3" fill="#4a5050" xml:space="preserve">· · ·</text>
-<text x="289.4" y="61.3" fill="#14b8a6" xml:space="preserve">┆</text>
-<text x="305.6" y="61.3" fill="#14b8a6" xml:space="preserve">v2 rollout</text>
+<text x="289.4" y="61.3" fill="#14b8a6" xml:space="preserve">┆ v2 rollout</text>
 <text x="394.7" y="61.3" fill="#4a5050" xml:space="preserve">· · · · · · · · · · · · ·</text>
 <text x="95.0" y="78.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>
 <text x="151.7" y="78.3" fill="#e3a64a" font-weight="700" xml:space="preserve">●</text>

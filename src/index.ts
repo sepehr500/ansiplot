@@ -37,7 +37,7 @@ export {
 } from "./core/style.ts";
 export { stripAnsi, truncateToWidth, visibleWidth, wrapText } from "./core/text.ts";
 export { GALLERY, type GalleryCategory, type GalleryItem } from "./gallery.ts";
-export { renderJsxToHdSvg, renderPlotHdSvg, type HdSvgOptions } from "./plot/hd-svg.ts";
+export { renderJsxToHdSvg, renderPlotElementToHdSvg, renderPlotHdSvg, type HdSvgOptions } from "./plot/hd-svg.ts";
 export { paintPlot, type PlotMarkInput, type PlotRenderOptions } from "./plot/render.ts";
 export {
 	createBandScale,

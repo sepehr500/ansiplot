@@ -264,8 +264,11 @@ export const renderCompiledToLines = (
 			lines.push(text);
 			if (sub) lines.push(sub);
 			const w = Math.max(1, ...lines.map((l) => visibleWidth(l)));
-			applyYogaStyle(yn, style);
-			yn.setWidth(w);
+			applyYogaStyle(yn, { flexShrink: 1, ...style });
+			if (style.width === undefined) {
+				yn.setFlexBasis(w);
+				yn.setMaxWidth(w);
+			}
 			yn.setHeight(lines.length);
 			return {
 				kind: "bigtext",
@@ -584,7 +587,9 @@ export const renderCompiledToLines = (
 						const lineStyle: CellStyle = isLabel || isSub
 							? { fg: palette.muted, bg: st.backgroundColor }
 							: { fg: st.color ?? palette.text, bg: st.backgroundColor, bold: true };
-						buf.drawText(x, y + i, w, lines[i]!, lineStyle);
+						const raw = lines[i]!;
+						const txt = visibleWidth(raw) > w ? truncateToWidth(raw, Math.max(1, w - 1), "…") : raw;
+						buf.drawText(x, y + i, w, txt, lineStyle);
 					}
 					break;
 				}

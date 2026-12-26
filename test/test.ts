@@ -174,6 +174,55 @@ for (const item of GALLERY) {
 	}
 }
 
+// 6. Real-world regressions: multi-line chained const, literal band RuleX, zero-height stacked bar skip, RuleY preserving data
+{
+	const chainedSrc = `
+const daily = [
+  { d: "12-01", a: 100, b: 0, n: 50 },
+  { d: "12-02", a: 80, b: 20, n: 10 },
+  { d: "12-03", a: 0, b: 40, n: 80 },
+];
+const long = daily.flatMap((r) => [
+  { d: r.d, k: "v1", v: r.a },
+  { d: r.d, k: "v2", v: r.b },
+]);
+const filtered = daily
+  .filter((r) => r.n >= 20)
+  .map((r) => ({ d: r.d, cpv: Math.round(((r.a + r.b) / r.n) * 100) / 100 }));
+<Plot data={long} height={8} grid y={{ zero: true }} color={{ domain: ["v1", "v2"], range: ["#8b949e", "#22c55e"] }}>
+  <BarY x="d" y="v" fill="k" stack />
+  <RuleX x="12-02" label="cutover" />
+</Plot>
+`;
+	const compiled = compileStreamingJsx(chainedSrc);
+	const scope = computeScope(compiled);
+	const filtered = scope.filtered as Array<{ d: string; cpv: number }>;
+	assert.equal(filtered.length, 2, "Multi-line chained const (.filter/.map) must parse completely");
+	assert.equal(filtered[0]!.cpv, 2);
+	assert.equal(filtered[1]!.cpv, 0.5);
+
+	const ansi = renderJsx(chainedSrc, { width: 76 }).lines.map(stripAnsi).join("\n");
+	assert.ok(!ansi.includes(".filter("), "Chained const must not leak into JSX output");
+	assert.ok(ansi.includes("cutover"), "Literal band RuleX label must render in ANSI");
+
+	const hdSvg = renderJsxToHdSvg(chainedSrc, { width: 640 });
+	assert.ok(hdSvg.includes("cutover"), "Literal band RuleX label must render in HD SVG");
+	// 4 non-zero bar segments (12-01 v1, 12-02 v1, 12-02 v2, 12-03 v2) — zero-height segments (12-01 v2=0, 12-03 v1=0) must be skipped!
+	const barRects = hdSvg.match(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" rx="0" fill="[^"]+"\/>/g) ?? [];
+	assert.equal(barRects.length, 4, `Expected 4 non-zero stacked bar rects (got ${barRects.length})`);
+
+	// RuleY declared AFTER Dot must not erase Dot glyph in ANSI
+	const ruleAfterDotSrc = `
+const pts = [{ d: "A", v: 0.5 }, { d: "B", v: 0.5 }, { d: "C", v: 0.5 }];
+<Plot data={pts} height={8} y={{ domain: [0, 1] }}>
+  <Dot x="d" y="v" stroke="#22c55e" />
+  <RuleY y={0.5} label="avg" />
+</Plot>`;
+	const radPlain = renderJsx(ruleAfterDotSrc, { width: 60 }).lines.map(stripAnsi).join("\n");
+	assert.ok(radPlain.includes("●"), "RuleY declared after Dot must preserve Dot glyphs");
+	assert.ok(radPlain.includes("avg"), "RuleY label must remain visible");
+}
+
 console.log(
 	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
 );

@@ -83,6 +83,58 @@ const findFirstPlotNode = (node: ElementNode): ElementNode | undefined => {
 const isVerticalContainer = (tag: string): boolean =>
 	tag === "Fragment" || tag === "root" || tag === "Card" || tag === "Box" || tag === "Stack" || tag === "div" || tag === "section" || tag === "main";
 
+const unwrapSinglePlot = (node: ElementNode): ElementNode | undefined => {
+	if (node.tag === "Plot") return node;
+	if (!isVerticalContainer(node.tag)) return undefined;
+	const els = node.children.filter((c): c is ElementNode => c.type === "element");
+	if (els.length === 1) return unwrapSinglePlot(els[0]!);
+	return undefined;
+};
+
+type HybridSegment = { kind: "plot"; node: ElementNode } | { kind: "ansi"; nodes: ElementNode[] };
+
+const collectHybridSegments = (node: ElementNode): { titleProp?: ElementNode["props"]["title"]; segments: HybridSegment[] } => {
+	let container = node;
+	let titleProp = container.props.title;
+	while (isVerticalContainer(container.tag)) {
+		const els = container.children.filter((c): c is ElementNode => c.type === "element");
+		if (els.length === 1 && els[0]!.tag !== "Plot" && isVerticalContainer(els[0]!.tag)) {
+			container = els[0]!;
+			if (container.props.title) titleProp = container.props.title;
+		} else {
+			break;
+		}
+	}
+
+	const segments: HybridSegment[] = [];
+	const pushAnsi = (el: ElementNode) => {
+		const last = segments[segments.length - 1];
+		if (last && last.kind === "ansi") last.nodes.push(el);
+		else segments.push({ kind: "ansi", nodes: [el] });
+	};
+
+	const walkChildren = (parent: ElementNode) => {
+		for (const ch of parent.children) {
+			if (ch.type !== "element") continue;
+			const singlePlot = unwrapSinglePlot(ch);
+			if (singlePlot) {
+				segments.push({ kind: "plot", node: singlePlot });
+			} else if (isVerticalContainer(ch.tag) && findFirstPlotNode(ch)) {
+				walkChildren(ch);
+			} else {
+				pushAnsi(ch);
+			}
+		}
+	};
+
+	if (container.tag === "Plot") {
+		segments.push({ kind: "plot", node: container });
+	} else {
+		walkChildren(container);
+	}
+	return { titleProp, segments };
+};
+
 const renderSvgToKittyLines = (svg: string, theme: Theme, width: number, maxCols: number): string[] | null => {
 	const png = svgToPng(svg, { scale: 2 });
 	if (!png) return null;
@@ -98,11 +150,11 @@ const renderSvgToKittyLines = (svg: string, theme: Theme, width: number, maxCols
 };
 
 /**
- * Hybrid ANSI + Retina HD Kitty renderer:
- * - Pure <Plot> (or <Card><Plot/></Card> without siblings): renders the Retina HD Kitty <Plot>.
- * - Dashboard / <Card> with siblings (<Metric>, <Row>, <Divider>, etc.) around <Plot>:
- *   renders top/bottom siblings in crisp 72-col ANSI Flexbox and embeds the <Plot> itself
- *   as Retina HD Kitty Graphics right in place, aligned edge-to-edge.
+ * Multi-<Plot> Hybrid ANSI + Retina HD Kitty renderer:
+ * - Pure <Plot>: renders the Retina HD Kitty <Plot>.
+ * - Dashboard / <Card> with 1 or N <Plot> children interleaved with KPIs (<Metric>, <Row>,
+ *   <Text>, <Divider>, etc.): renders every non-<Plot> chunk in crisp 72-col ANSI Flexbox and
+ *   upgrades EVERY <Plot> in place to Retina HD Kitty Graphics, aligned edge-to-edge.
  */
 const renderHybridHd = (
 	compiled: CompiledJsx,
@@ -111,80 +163,60 @@ const renderHybridHd = (
 	width: number,
 ): string[] | null => {
 	if (!getCapabilities().images) return null;
-	const plotNode = findFirstPlotNode(compiled.root);
-	if (!plotNode) return null;
+	if (!findFirstPlotNode(compiled.root)) return null;
 
 	const themeInput = piThemeToInput(theme);
 	const ansiWidth = Math.max(24, width - 1);
 	const maxCols = Math.max(40, Math.min(ansiWidth, 72));
+	const { titleProp, segments } = collectHybridSegments(compiled.root);
+	if (!segments.some((s) => s.kind === "plot")) return null;
 
-	let container: ElementNode = compiled.root;
-	let outerTitleProp = container.props.title;
-	while (isVerticalContainer(container.tag)) {
-		const elChildren = container.children.filter((c): c is ElementNode => c.type === "element");
-		if (elChildren.length === 1 && elChildren[0]!.tag !== "Plot" && isVerticalContainer(elChildren[0]!.tag)) {
-			container = elChildren[0]!;
-			if (container.props.title) outerTitleProp = container.props.title;
-		} else {
-			break;
-		}
-	}
-
-	const elChildren = container.children.filter((c): c is ElementNode => c.type === "element");
-	const plotSlotIdx = elChildren.findIndex((ch) => Boolean(findFirstPlotNode(ch)));
-	const hasSiblings = elChildren.length > 1 || Boolean(outerTitleProp);
-
-	const hdSvg = renderPlotElementToHdSvg(plotNode, scope, {
-		width: Math.round(maxCols * 9),
-		theme: themeInput,
-	});
-	const plotKittyLines = renderSvgToKittyLines(hdSvg, theme, width, maxCols);
-	if (!plotKittyLines) return null;
-
-	if (!hasSiblings || plotSlotIdx < 0) return plotKittyLines;
-
-	const before = elChildren.slice(0, plotSlotIdx);
-	const after = elChildren.slice(plotSlotIdx + 1);
 	const lines: string[] = [];
+	let usedTitle = false;
 
-	if (before.length > 0 || outerTitleProp) {
-		const topRoot: ElementNode = {
+	if (titleProp && segments[0]?.kind === "plot") {
+		const hdrRoot: ElementNode = {
 			type: "element",
 			tag: "root",
-			id: `${compiled.root.id}-top`,
+			id: `${compiled.root.id}-hdr`,
 			props: {},
-			children: [
-				{
-					type: "element",
-					tag: "Card",
-					id: `${container.id}-top-card`,
-					props: outerTitleProp ? { title: outerTitleProp } : {},
-					children: before,
-				},
-			],
+			children: [{ type: "element", tag: "Card", id: `${compiled.root.id}-hdr-card`, props: { title: titleProp }, children: [] }],
 		};
-		lines.push(...renderCompiledToLines({ ...compiled, root: topRoot }, scope, ansiWidth, themeInput).lines);
+		lines.push(...renderCompiledToLines({ ...compiled, root: hdrRoot }, scope, ansiWidth, themeInput).lines);
+		usedTitle = true;
 	}
 
-	lines.push(...plotKittyLines);
-
-	if (after.length > 0) {
-		const botRoot: ElementNode = {
-			type: "element",
-			tag: "root",
-			id: `${compiled.root.id}-bot`,
-			props: {},
-			children: [
-				{
-					type: "element",
-					tag: "Card",
-					id: `${container.id}-bot-card`,
-					props: {},
-					children: after,
-				},
-			],
-		};
-		lines.push(...renderCompiledToLines({ ...compiled, root: botRoot }, scope, ansiWidth, themeInput).lines);
+	for (let i = 0; i < segments.length; i++) {
+		const seg = segments[i]!;
+		if (seg.kind === "plot") {
+			const hdSvg = renderPlotElementToHdSvg(seg.node, scope, {
+				width: Math.round(maxCols * 9),
+				theme: themeInput,
+			});
+			const plotLines = renderSvgToKittyLines(hdSvg, theme, width, maxCols);
+			if (!plotLines) return null;
+			if (lines.length > 0 && segments[i - 1]?.kind === "plot") lines.push("");
+			lines.push(...plotLines);
+		} else {
+			const attachTitle = !usedTitle && Boolean(titleProp);
+			if (attachTitle) usedTitle = true;
+			const segRoot: ElementNode = {
+				type: "element",
+				tag: "root",
+				id: `${compiled.root.id}-seg-${i}`,
+				props: {},
+				children: [
+					{
+						type: "element",
+						tag: "Card",
+						id: `${compiled.root.id}-seg-card-${i}`,
+						props: attachTitle && titleProp ? { title: titleProp } : {},
+						children: seg.nodes,
+					},
+				],
+			};
+			lines.push(...renderCompiledToLines({ ...compiled, root: segRoot }, scope, ansiWidth, themeInput).lines);
+		}
 	}
 
 	return lines;
