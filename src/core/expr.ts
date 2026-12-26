@@ -208,7 +208,7 @@ export const evalExpr = (src: string, scope: Scope = {}, setters: Setters = {}):
 	return evalTokens(tokenize(src), scope, setters);
 };
 
-const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}): unknown => {
+const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}, callDepth = 0): unknown => {
 	let pos = 0;
 
 	const peek = (offset = 0): Token => tokens[pos + offset] ?? { kind: "eof", value: "" };
@@ -277,11 +277,12 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}): 
 		const bodyTokens = [...tokens.slice(bodyStart, pos), { kind: "eof" as const, value: "" }];
 		const capturedParams = params;
 		return (...args: unknown[]) => {
+			if (callDepth >= 32) return undefined;
 			const localScope: Scope = { ...scope };
 			for (let i = 0; i < capturedParams.length; i++) {
 				localScope[capturedParams[i]!] = args[i];
 			}
-			return evalTokens(bodyTokens, localScope, setters);
+			return evalTokens(bodyTokens, localScope, setters, callDepth + 1);
 		};
 	};
 
@@ -542,6 +543,10 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, setters: Setters = {}): 
 				if (Object.prototype.hasOwnProperty.call(setters, name)) {
 					setters[name]!(args[0]);
 					return args[0];
+				}
+				if (Object.prototype.hasOwnProperty.call(scope, name) && typeof scope[name] === "function") {
+					if (callDepth >= 32) return undefined;
+					return (scope[name] as (...a: unknown[]) => unknown)(...args);
 				}
 				const fn = BUILTINS[name];
 				return fn ? fn(...args) : undefined;

@@ -42,6 +42,15 @@ import { applyBin, applyGroup, applyWindow, computeBoxStats, computeStack } from
 	assert.deepEqual(evalExpr("[1, 5, 10, 20].filter(x => x >= 10).map((x, i) => x + i)"), [10, 21]);
 	assert.deepEqual(evalExpr("[...[1, 2], ...[3, 4]]"), [1, 2, 3, 4]);
 	assert.deepEqual(evalExpr("({ ...{ a: 1 }, b: 2 })"), { a: 1, b: 2 });
+
+	// User-defined arrow functions stored in scope (callable inside .map() & template literals)
+	const fnScope: Scope = { unit: "C" };
+	fnScope.toUnit = evalExpr('(f) => unit === "C" ? Math.round(((f - 32) * 5 / 9) * 10) / 10 : f', fnScope);
+	assert.equal(evalExpr("toUnit(32)", fnScope), 0);
+	assert.equal(evalExpr("toUnit(83.8)", fnScope), 28.8);
+	assert.equal(evalExpr("`${toUnit(54.0)}°C`", fnScope), "12.2°C");
+	const mapped = evalExpr("[{ m: 'Jan', h: 42.3 }].map((d) => ({ m: d.m, h: toUnit(d.h) }))", fnScope) as Array<{ h: number }>;
+	assert.equal(mapped[0]!.h, 5.7);
 }
 
 // 3. Scale & transform math

@@ -1290,6 +1290,25 @@ const findFirstPlot = (nodes: ElementNode["children"]): ElementNode | undefined 
 	return undefined;
 };
 
+/** Render an already-compiled <Plot> AST node directly to a High-DPI Vector SVG. */
+export const renderPlotElementToHdSvg = (
+	plotNode: ElementNode,
+	scope: Scope,
+	opts: HdSvgOptions = {},
+): string => {
+	const plotProps = evalElementProps(plotNode, scope);
+	const marks: PlotMarkInput[] = [];
+	for (const ch of plotNode.children) {
+		if (ch.type !== "element") continue;
+		marks.push({
+			tag: ch.tag,
+			props: evalElementProps(ch, scope),
+			text: ch.tag === "TextMark" ? collectText(ch, scope) : undefined,
+		});
+	}
+	return renderPlotHdSvgFromMarks(plotProps, marks, opts);
+};
+
 /**
  * Compile any ansiplot JSX string into a True High-DPI Vector SVG.
  * If the JSX contains a <Plot>, renders it natively as anti-aliased Retina vector graphics;
@@ -1306,17 +1325,7 @@ export const renderJsxToHdSvg = (
 		const res = renderJsx(jsx, { width: 76, theme: opts.theme, stateOverrides: opts.stateOverrides });
 		return res.buffer.toSvg({ bg: getThemePalette(opts.theme).bg, fg: getThemePalette(opts.theme).text });
 	}
-	const plotProps = evalElementProps(plotNode, scope);
-	const marks: PlotMarkInput[] = [];
-	for (const ch of plotNode.children) {
-		if (ch.type !== "element") continue;
-		marks.push({
-			tag: ch.tag,
-			props: evalElementProps(ch, scope),
-			text: ch.tag === "TextMark" ? collectText(ch, scope) : undefined,
-		});
-	}
-	return renderPlotHdSvgFromMarks(plotProps, marks, opts);
+	return renderPlotElementToHdSvg(plotNode, scope, opts);
 };
 
 export { renderPlotHdSvgFromMarks as renderPlotHdSvg };

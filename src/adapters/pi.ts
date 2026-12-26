@@ -9,13 +9,13 @@
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { colorToHex, Container, getCapabilities, Image, Key, matchesKey, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { compileStreamingJsx, computeScope } from "../core/compiler.ts";
+import { compileStreamingJsx, computeScope, type CompiledJsx, type ElementNode } from "../core/compiler.ts";
 import type { Scope, Setters } from "../core/expr.ts";
 import { svgToPng } from "../core/kitty.ts";
 import { renderCompiledToLines, type InteractiveControl } from "../core/layout.ts";
 import type { ThemeInput } from "../core/style.ts";
 import { GALLERY } from "../gallery.ts";
-import { renderJsxToHdSvg } from "../plot/hd-svg.ts";
+import { renderJsxToHdSvg, renderPlotElementToHdSvg } from "../plot/hd-svg.ts";
 
 const safeThemeHex = (theme: Theme | undefined, token: string): string | undefined => {
 	const colors = theme?.colors as unknown as Record<string, unknown> | undefined;
@@ -71,19 +71,20 @@ interface UiDetails {
 	hd?: boolean;
 }
 
-const renderHdKittyComponent = (
-	jsx: string,
-	stateStore: Scope,
-	theme: Theme,
-	width: number,
-): string[] | null => {
-	if (!getCapabilities().images) return null;
-	const maxCols = Math.max(40, Math.min(width - 2, 78));
-	const svg = renderJsxToHdSvg(jsx, {
-		width: Math.round(maxCols * 9),
-		theme: piThemeToInput(theme),
-		stateOverrides: stateStore,
-	});
+const findFirstPlotNode = (node: ElementNode): ElementNode | undefined => {
+	if (node.tag === "Plot") return node;
+	for (const ch of node.children) {
+		if (ch.type !== "element") continue;
+		const hit = findFirstPlotNode(ch);
+		if (hit) return hit;
+	}
+	return undefined;
+};
+
+const isVerticalContainer = (tag: string): boolean =>
+	tag === "Fragment" || tag === "root" || tag === "Card" || tag === "Box" || tag === "Stack" || tag === "div" || tag === "section" || tag === "main";
+
+const renderSvgToKittyLines = (svg: string, theme: Theme, width: number, maxCols: number): string[] | null => {
 	const png = svgToPng(svg, { scale: 2 });
 	if (!png) return null;
 	const b64 = Buffer.from(png.data.buffer, png.data.byteOffset, png.data.byteLength).toString("base64");
@@ -95,6 +96,110 @@ const renderHdKittyComponent = (
 		{ widthPx: png.width, heightPx: png.height },
 	);
 	return img.render(width);
+};
+
+/**
+ * Hybrid ANSI + Retina HD Kitty renderer:
+ * - Pure <Plot> (or <Card><Plot/></Card> without siblings): renders the full Retina HD Kitty <Plot>.
+ * - Dashboard / <Card> with siblings (<Metric>, <Switch>, <Slider>, <Divider>, etc.) around <Plot>:
+ *   renders top/bottom siblings in crisp ANSI Flexbox (preserving all interactive controls!) and
+ *   embeds the <Plot> itself as Retina HD Kitty Graphics right in place!
+ */
+const renderHybridHd = (
+	compiled: CompiledJsx,
+	scope: Scope,
+	setters: Setters,
+	theme: Theme,
+	width: number,
+	focusedId?: string,
+): { lines: string[]; controls: InteractiveControl[] } | null => {
+	if (!getCapabilities().images) return null;
+	const plotNode = findFirstPlotNode(compiled.root);
+	if (!plotNode) return null;
+
+	const themeInput = piThemeToInput(theme);
+	const ansiWidth = Math.max(24, width - 1);
+	// Match layout.ts default 72-col editorial card width so ANSI sibling cards & HD Kitty <Plot> align edge-to-edge!
+	const maxCols = Math.max(40, Math.min(ansiWidth, 72));
+
+	// Walk down single-child vertical wrappers to find the container holding siblings + the plot slot
+	let container: ElementNode = compiled.root;
+	let outerTitleProp = container.props.title;
+	while (isVerticalContainer(container.tag)) {
+		const elChildren = container.children.filter((c): c is ElementNode => c.type === "element");
+		if (elChildren.length === 1 && elChildren[0]!.tag !== "Plot" && isVerticalContainer(elChildren[0]!.tag)) {
+			container = elChildren[0]!;
+			if (container.props.title) outerTitleProp = container.props.title;
+		} else {
+			break;
+		}
+	}
+
+	const elChildren = container.children.filter((c): c is ElementNode => c.type === "element");
+	const plotSlotIdx = elChildren.findIndex((ch) => Boolean(findFirstPlotNode(ch)));
+	const hasSiblings = elChildren.length > 1 || Boolean(outerTitleProp);
+
+	const hdSvg = renderPlotElementToHdSvg(plotNode, scope, {
+		width: Math.round(maxCols * 9),
+		theme: themeInput,
+	});
+	const plotKittyLines = renderSvgToKittyLines(hdSvg, theme, width, maxCols);
+	if (!plotKittyLines) return null;
+
+	if (!hasSiblings || plotSlotIdx < 0) {
+		return { lines: plotKittyLines, controls: [] };
+	}
+
+	const before = elChildren.slice(0, plotSlotIdx);
+	const after = elChildren.slice(plotSlotIdx + 1);
+	const lines: string[] = [];
+	const controls: InteractiveControl[] = [];
+
+	if (before.length > 0 || outerTitleProp) {
+		const topRoot: ElementNode = {
+			type: "element",
+			tag: "root",
+			id: `${compiled.root.id}-top`,
+			props: {},
+			children: [
+				{
+					type: "element",
+					tag: "Card",
+					id: `${container.id}-top-card`,
+					props: outerTitleProp ? { title: outerTitleProp } : {},
+					children: before,
+				},
+			],
+		};
+		const topRes = renderCompiledToLines({ ...compiled, root: topRoot }, scope, setters, ansiWidth, themeInput, focusedId);
+		lines.push(...topRes.lines);
+		controls.push(...topRes.controls);
+	}
+
+	lines.push(...plotKittyLines);
+
+	if (after.length > 0) {
+		const botRoot: ElementNode = {
+			type: "element",
+			tag: "root",
+			id: `${compiled.root.id}-bot`,
+			props: {},
+			children: [
+				{
+					type: "element",
+					tag: "Card",
+					id: `${container.id}-bot-card`,
+					props: {},
+					children: after,
+				},
+			],
+		};
+		const botRes = renderCompiledToLines({ ...compiled, root: botRoot }, scope, setters, ansiWidth, themeInput, focusedId);
+		lines.push(...botRes.lines);
+		controls.push(...botRes.controls);
+	}
+
+	return { lines, controls };
 };
 
 const DEMOS: Record<string, { title: string; jsx: string }> = {
@@ -354,19 +459,14 @@ class InkUiComponent implements Component {
 			return this.cachedLines;
 		}
 
-		// When settled and hd=true on a Kitty/iTerm2-capable terminal, render Retina vector HD graphics!
-		if (this.hd && !this.streaming) {
-			const hdLines = renderHdKittyComponent(this.jsx, this.stateStore, theme, width);
-			if (hdLines) {
-				this.cachedLines = hdLines;
-				return hdLines;
-			}
-		}
-
 		const compiled = compileStreamingJsx(this.jsx, this.id);
 		const scope = computeScope(compiled, this.stateStore);
 		const setters = makeSetters(compiled.states, this.stateStore);
-		const rendered = renderCompiledToLines(compiled, scope, setters, Math.max(24, width - 1), piThemeToInput(theme));
+
+		// When settled and hd=true on a Kitty/iTerm2-capable terminal, render Hybrid ANSI + Retina HD Kitty graphics!
+		const hybrid =
+			this.hd && !this.streaming ? renderHybridHd(compiled, scope, setters, theme, width) : null;
+		const rendered = hybrid ?? renderCompiledToLines(compiled, scope, setters, Math.max(24, width - 1), piThemeToInput(theme));
 
 		const out = [...rendered.lines];
 		if (this.streaming) {
@@ -622,9 +722,11 @@ export default function (pi: ExtensionAPI) {
 					const nav = initialItems.length > 1 ? theme.fg("dim", ` [${itemIdx + 1}/${initialItems.length}]`) : "";
 					lines.push(truncateToWidth(theme.fg("accent", theme.bold(`◆ ${headerTitle}`)) + nav + streamBadge, width));
 					lines.push("");
-					const hdLines = hdMode && canHd && !isStreaming ? renderHdKittyComponent(activeJsx, entry.state, theme, width) : null;
-					if (hdLines) {
-						for (const l of hdLines) lines.push(l);
+					const hdHybrid =
+						hdMode && canHd && !isStreaming ? renderHybridHd(compiled, scope, setters, theme, width, focusedId) : null;
+					if (hdHybrid) {
+						controls = hdHybrid.controls.length > 0 ? hdHybrid.controls : controls;
+						for (const l of hdHybrid.lines) lines.push(l);
 					} else {
 						for (const l of rendered.lines) lines.push(truncateToWidth(l, width));
 					}
