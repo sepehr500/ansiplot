@@ -34,10 +34,14 @@
   "pi": {
     "extensions": [
       "./src/adapters/pi.ts"
+    ],
+    "skills": [
+      "./skills"
     ]
   },
   "files": [
     "src",
+    "skills",
     "docs",
     "README.md",
     "CHANGELOG.md",

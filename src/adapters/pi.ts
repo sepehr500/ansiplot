@@ -370,14 +370,6 @@ const [phase, setPhase] = useState(0)
 	},
 };
 
-const SYSTEM_GUIDANCE = `
-\`ui({ jsx, title?, hd? })\` renders streaming JSX inline in the terminal (Yoga Flexbox + Observable Plot \`<Plot>\`). Use when charts, layouts, diagrams, or interactive controls communicate better than text.
-- Layout & UI: \`<Card title>\`, \`<Box>\`/\`<Row>\`/\`<Stack>\`, \`<Text bold dimColor color>\`, \`<Metric label value sub>\`, \`<Badge>\`, \`<Divider>\`, \`<Progress>\`, \`<Table>/<Tr>/<Th>/<Td>\`, \`<Flow steps>\`, \`<Timeline lanes>\`, \`<Tree nodes>\`, \`<Canvas>\` (Braille), \`<PixelCanvas>\` (RGB). Colors: \`accent\`, \`text\`, \`muted\`, \`dim\`, \`border\`, \`surface\`, \`success\`, \`warning\`, \`error\`, \`blue\`, \`teal\`, \`purple\`, \`#hex\`.
-- \`<Plot data title height grid x={{type,domain,label,unit,prefix,percent}} y={{...}} color={{type,scheme,domain,range,legend}} fx fy>\`: marks \`<LineY window marker>\`, \`<AreaY y1 y2 stack offset opacity>\`, \`<BarX>\`/\`<BarY>\` (\`stack\`, \`grouped\`, \`sort\`, \`label\`), \`<RectY binX thresholds>\`/\`<Rect tint>\`, \`<Dot r symbol>\`, \`<BoxX>\`/\`<BoxY>\`, \`<Cell label>\`, \`<RuleX>\`/\`<RuleY>\`, \`<TickX>\`/\`<TickY>\`, \`<Link>\`, \`<TextMark>\`. Scales auto-infer linear/ISO-time/band; pass \`type:"log"|"symlog"\`.
-- Interactive: \`const [x, setX] = useState(init)\` + \`<Slider>\`, \`<Switch>\`, \`<Checkbox>\`, \`<Button>\`, \`<Tabs>/<Tab>\`.
-- Taste: prefer \`<Card>\`, neutral text + ≤1 accent color, compact rows. Set \`hd: true\` for Retina Kitty vector \`<Plot>\`s (streams ANSI, upgrades when settled; \`g\` toggles in \`/ui\`).
-`.trim();
-
 const makeSetters = (states: Array<{ name: string; setter: string }>, store: Scope): Setters => {
 	const setters: Setters = {};
 	for (const s of states) {
@@ -506,15 +498,11 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_tree", (_ev, ctx) => rebuildFromSession(ctx));
 	pi.on("session_switch", (_ev, ctx) => rebuildFromSession(ctx));
 
-	pi.on("before_agent_start", async (event) => ({
-		systemPrompt: `${event.systemPrompt}\n\n${SYSTEM_GUIDANCE}`,
-	}));
-
 	pi.registerTool({
 		name: "ui",
 		label: "UI",
 		description:
-			"Render progressive Ink-style JSX, rudimentary HTML+CSS (Yoga Flexbox), arbitrary Braille/half-block terminal shapes, BigText KPIs, and interactive useState controls inline inside the terminal.",
+			"Render streaming terminal JSX (Yoga Flexbox, Observable Plot <Plot> charts in ANSI or hd:true Retina Kitty Graphics, diagrams, and interactive useState controls) inline. Load the ansiplot skill for full syntax.",
 		parameters: Type.Object({
 			title: Type.Optional(Type.String({ description: "Optional short title for the UI card" })),
 			hd: Type.Optional(
