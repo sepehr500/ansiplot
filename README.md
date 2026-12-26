@@ -5,13 +5,13 @@
 Zero React. Zero browser. **One runtime dependency (`yoga-layout`)**. Works as a standalone TypeScript/Node library, a CLI, and a drop-in [Pi](https://pi.dev) package.
 
 <p align="center">
-  <img src="./docs/gallery/confidence-band.svg" alt="ARR Forecast Band" width="49%" />
-  <img src="./docs/gallery/stacked-100.svg" alt="100% Stacked Revenue Mix" width="49%" />
-  <img src="./docs/gallery/heatmap-rdbu.svg" alt="RdBu Diverging Heatmap" width="49%" />
-  <img src="./docs/gallery/tukey-box-x.svg" alt="Tukey Box-and-Whisker Plot" width="49%" />
+  <img src="https://raw.githubusercontent.com/sepehr500/ansiplot/main/docs/gallery/confidence-band.svg" alt="ARR Forecast Band" width="49%" />
+  <img src="https://raw.githubusercontent.com/sepehr500/ansiplot/main/docs/gallery/stacked-100.svg" alt="100% Stacked Revenue Mix" width="49%" />
+  <img src="https://raw.githubusercontent.com/sepehr500/ansiplot/main/docs/gallery/heatmap-rdbu.svg" alt="RdBu Diverging Heatmap" width="49%" />
+  <img src="https://raw.githubusercontent.com/sepehr500/ansiplot/main/docs/gallery/tukey-box-x.svg" alt="Tukey Box-and-Whisker Plot" width="49%" />
 </p>
 
-> **[Browse all 22 visualizations + JSX source in the Gallery →](./docs/GALLERY.md)**
+> **[Browse all 22 visualizations + JSX source in the Gallery →](https://github.com/sepehr500/ansiplot/blob/main/docs/GALLERY.md)**
 
 ---
 

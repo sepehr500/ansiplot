@@ -146,7 +146,7 @@ const renderSvgToKittyLines = (svg: string, theme: Theme, width: number, maxCols
 		{ maxWidthCells: maxCols, maxHeightCells: 32 },
 		{ widthPx: png.width, heightPx: png.height },
 	);
-	return img.render(width);
+	return [...img.render(width)];
 };
 
 /**
@@ -315,7 +315,6 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", (_ev, ctx) => rebuildFromSession(ctx));
 	pi.on("session_tree", (_ev, ctx) => rebuildFromSession(ctx));
-	pi.on("session_switch", (_ev, ctx) => rebuildFromSession(ctx));
 
 	pi.registerTool({
 		name: "ui",

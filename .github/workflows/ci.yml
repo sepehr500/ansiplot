@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 jobs:
   test:
@@ -12,8 +13,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: 24
       - run: npm ci
+      - run: npm run build
       - run: npm test
-      - run: npm run docs:gallery
-      - run: git diff --exit-code docs/
+      - run: npm run docs:gallery && git diff --exit-code docs/
+      - name: Tarball install smoke test
+        run: |
+          TGZ=$(npm pack --silent)
+          TMP=$(mktemp -d)
+          cd "$TMP"
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/$TGZ" --silent
+          node -e 'import("ansiplot").then((m) => { const r = m.renderJsx(`<Plot data={[{x:1,y:2},{x:2,y:5}]}><LineY x="x" y="y" /></Plot>`); if (r.lines.length < 4) process.exit(1); console.log("IMPORT OK:", r.lines.length, "lines"); })'
+          npx --no-install ansiplot --list | grep -q "confidence-band"
