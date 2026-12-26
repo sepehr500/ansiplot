@@ -59,15 +59,9 @@ const VOID_TAGS = new Set([
 	"br",
 	"Progress",
 	"Sparkline",
-	"BarChart",
-	"LineChart",
 	"Timeline",
 	"Flow",
 	"Tree",
-	"Heatmap",
-	"Slider",
-	"Checkbox",
-	"Switch",
 	"Line",
 	"LineY",
 	"LineX",
@@ -217,18 +211,31 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 			cursor = nl === -1 ? srcLen : nl + 1;
 			continue;
 		}
+		if (source.startsWith("/*", cursor)) {
+			const end = source.indexOf("*/", cursor + 2);
+			cursor = end === -1 ? srcLen : end + 2;
+			continue;
+		}
 
 		const rest = source.slice(cursor);
 		if (!/^(?:const|let)\s+/.test(rest)) break;
 
-		// Scan statement until balanced ()[]{} ends at ';' or a newline (unless line ends with continuation operator)
+		// Structural scan until balanced ()[]{} ends at ';' or a non-continuing newline
 		let j = cursor;
 		let depth = 0;
 		let inStr: string | null = null;
+		let tplExprDepth = 0;
 		while (j < srcLen) {
 			const c = source[j]!;
 			if (inStr) {
 				if (c === "\\" && j + 1 < srcLen) {
+					j += 2;
+					continue;
+				}
+				if (inStr === "`" && c === "$" && source[j + 1] === "{") {
+					inStr = null;
+					tplExprDepth++;
+					depth++;
 					j += 2;
 					continue;
 				}
@@ -246,12 +253,24 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 				j = nl === -1 ? srcLen : nl;
 				continue;
 			}
+			if (c === "/" && source[j + 1] === "*") {
+				const end = source.indexOf("*/", j + 2);
+				j = end === -1 ? srcLen : end + 2;
+				continue;
+			}
 			if (c === "(" || c === "[" || c === "{") {
 				depth++;
 				j++;
 				continue;
 			}
 			if (c === ")" || c === "]" || c === "}") {
+				if (c === "}" && tplExprDepth > 0) {
+					tplExprDepth--;
+					depth = Math.max(0, depth - 1);
+					inStr = "`";
+					j++;
+					continue;
+				}
 				depth = Math.max(0, depth - 1);
 				j++;
 				continue;
@@ -262,13 +281,17 @@ export const compileStreamingJsx = (source: string, idPrefix = "ui"): CompiledJs
 			}
 			if (depth === 0 && c === "\n") {
 				const soFar = source.slice(cursor, j).trimEnd();
-				// Peek past whitespace and single-line comments to detect chained continuations (e.g. `\n  .filter(...)\n  .map(...)`)
 				let peek = j + 1;
 				while (peek < srcLen) {
 					while (peek < srcLen && /\s/.test(source[peek]!)) peek++;
 					if (source.startsWith("//", peek)) {
 						const nl = source.indexOf("\n", peek);
 						peek = nl === -1 ? srcLen : nl + 1;
+						continue;
+					}
+					if (source.startsWith("/*", peek)) {
+						const end = source.indexOf("*/", peek + 2);
+						peek = end === -1 ? srcLen : end + 2;
 						continue;
 					}
 					break;

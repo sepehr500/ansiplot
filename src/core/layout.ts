@@ -11,8 +11,6 @@ import {
 	HalfBlockGrid,
 	flattenTreeLines,
 	paintFlow,
-	paintHeatmap,
-	paintLineChart,
 	paintTimeline,
 	paintTree,
 	renderSmoothBar,
@@ -48,13 +46,10 @@ interface LayoutBox {
 		| "pixelcanvas"
 		| "sparkline"
 		| "progress"
-		| "barchart"
-		| "linechart"
 		| "plot"
 		| "timeline"
 		| "flow"
 		| "tree"
-		| "heatmap"
 		| "divider"
 		| "table";
 	ast: ElementNode;
@@ -321,20 +316,6 @@ export const renderCompiledToLines = (
 			return { kind: "progress", ast: node, style: { ...style, color: style.color ?? palette.accent, backgroundColor: bg }, evalProps, yoga: yn, children: [] };
 		}
 
-		if (tag === "BarChart") {
-			const raw = Array.isArray(evalProps.data) ? evalProps.data : [];
-			applyYogaStyle(yn, { ...style, width: style.width ?? "100%" });
-			yn.setHeight(Math.max(1, raw.length));
-			return { kind: "barchart", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children: [] };
-		}
-
-		if (tag === "LineChart") {
-			const h = Math.max(6, Math.min(24, Number(evalProps.height) || 11));
-			applyYogaStyle(yn, { ...style, width: style.width ?? "100%" });
-			yn.setHeight(h);
-			return { kind: "linechart", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children: [] };
-		}
-
 		if (tag === "Plot") {
 			const childMarks = node.children.filter((c): c is ElementNode => c.type === "element");
 			const hasFx = typeof evalProps.fx === "string";
@@ -425,13 +406,6 @@ export const renderCompiledToLines = (
 			applyYogaStyle(yn, { ...style, width: style.width ?? "100%" });
 			yn.setHeight(Math.max(1, flatCount));
 			return { kind: "tree", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children: [] };
-		}
-
-		if (tag === "Heatmap") {
-			const rows = Array.isArray(evalProps.rows) ? evalProps.rows : [];
-			applyYogaStyle(yn, { ...style, width: style.width ?? "100%" });
-			yn.setHeight(Math.max(3, rows.length + 2));
-			return { kind: "heatmap", ast: node, style: { ...style, color: fg, backgroundColor: bg }, evalProps, yoga: yn, children: [] };
 		}
 
 		if (tag === "Table" || tag === "table") {
@@ -630,73 +604,6 @@ export const renderCompiledToLines = (
 					break;
 				}
 
-				case "barchart": {
-					const raw = Array.isArray(box.evalProps.data) ? box.evalProps.data : [];
-					const unit = typeof box.evalProps.unit === "string" ? box.evalProps.unit : "";
-					const items = raw.map((d) => (d && typeof d === "object" ? (d as Record<string, unknown>) : {}));
-					const maxVal = Math.max(1e-6, ...items.map((d) => Math.abs(Number(d.value ?? 0))));
-					const labelW = Math.min(Math.floor(w * 0.35), Math.max(6, ...items.map((d) => visibleWidth(String(d.label ?? "")))));
-					const valW = Math.max(4, ...items.map((d) => visibleWidth(`${formatExprVal(d.value)}${unit}`)));
-					const barW = Math.max(4, w - labelW - valW - 3);
-					const tones = [palette.accent, palette.blue, palette.teal, palette.muted, palette.success];
-
-					for (let i = 0; i < Math.min(h, items.length); i++) {
-						const item = items[i]!;
-						const v = Number(item.value ?? 0);
-						const frac = Math.abs(v) / maxVal;
-						const bar = renderSmoothBar(frac, barW) || "▏";
-						const barLen = visibleWidth(bar);
-						const color = resolveColor(item.color ?? item.tone, palette) ?? tones[i % tones.length]!;
-						buf.drawText(x, y + i, labelW, String(item.label ?? ""), { fg: palette.muted, bg: st.backgroundColor });
-						buf.drawText(x + labelW + 2, y + i, barLen, bar, { fg: color, bg: st.backgroundColor });
-						const vs = `${formatExprVal(v)}${unit}`;
-						buf.drawText(x + labelW + 3 + barW, y + i, valW, vs, { fg: palette.text, bg: st.backgroundColor, bold: true });
-					}
-					break;
-				}
-
-				case "linechart": {
-					const rawSeries = Array.isArray(box.evalProps.series)
-						? box.evalProps.series
-						: Array.isArray(box.evalProps.data)
-							? [{ name: typeof box.evalProps.label === "string" ? box.evalProps.label : undefined, values: box.evalProps.data, color: box.evalProps.color }]
-							: [];
-					const series = rawSeries
-						.filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object"))
-						.map((s) => ({
-							name: typeof s.name === "string" ? s.name : undefined,
-							values: Array.isArray(s.values) ? s.values.map(Number).filter(Number.isFinite) : [],
-							color: resolveColor(s.color ?? s.tone, palette),
-						}));
-					const xLabels = Array.isArray(box.evalProps.xLabels) ? box.evalProps.xLabels.map(String) : undefined;
-					const rawRef = box.evalProps.refLine as Record<string, unknown> | undefined;
-					const refLine =
-						rawRef && typeof rawRef === "object" && Number.isFinite(Number(rawRef.value))
-							? {
-									value: Number(rawRef.value),
-									label: typeof rawRef.label === "string" ? rawRef.label : undefined,
-									color: resolveColor(rawRef.color ?? rawRef.tone, palette),
-								}
-							: undefined;
-
-					paintLineChart(buf, x, y, {
-						width: w,
-						height: h,
-						series,
-						xLabels,
-						yMin: box.evalProps.yMin !== undefined ? Number(box.evalProps.yMin) : undefined,
-						yMax: box.evalProps.yMax !== undefined ? Number(box.evalProps.yMax) : undefined,
-						prefix: typeof box.evalProps.prefix === "string" ? box.evalProps.prefix : "",
-						unit: typeof box.evalProps.unit === "string" ? box.evalProps.unit : "",
-						refLine,
-						highlightIndex: box.evalProps.highlightIndex !== undefined ? Number(box.evalProps.highlightIndex) : undefined,
-						mode: box.evalProps.mode === "braille" ? "braille" : "smooth",
-						palette,
-						bg: st.backgroundColor,
-					});
-					break;
-				}
-
 				case "plot": {
 					const marks: PlotMarkInput[] = [];
 					for (const ch of box.ast.children) {
@@ -762,24 +669,6 @@ export const renderCompiledToLines = (
 									}))
 							: [];
 					paintTree(buf, x, y, w, normalize(box.evalProps.nodes), palette, st.backgroundColor);
-					break;
-				}
-
-				case "heatmap": {
-					const rows = Array.isArray(box.evalProps.rows) ? box.evalProps.rows.map(String) : [];
-					const cols = Array.isArray(box.evalProps.cols) ? box.evalProps.cols.map(String) : [];
-					const values = Array.isArray(box.evalProps.values)
-						? box.evalProps.values.map((r) => (Array.isArray(r) ? r.map(Number) : []))
-						: [];
-					paintHeatmap(buf, x, y, w, {
-						rows,
-						cols,
-						values,
-						color: resolveColor(box.evalProps.color ?? box.evalProps.tone, palette),
-						unit: typeof box.evalProps.unit === "string" ? box.evalProps.unit : "",
-						palette,
-						bg: st.backgroundColor,
-					});
 					break;
 				}
 

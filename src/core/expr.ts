@@ -12,7 +12,7 @@ interface Token {
 	value: unknown;
 }
 
-const MULTI_OPS = new Set(["===", "!==", "==", "!=", "<=", ">=", "&&", "||", "=>", "..."]);
+const MULTI_OPS = new Set(["===", "!==", "==", "!=", "<=", ">=", "&&", "||", "??", "?.", "=>", "..."]);
 const SINGLE_OPS = new Set(["+", "-", "*", "/", "%", "<", ">", "!", "?", ":"]);
 const PUNCT = new Set(["(", ")", "[", "]", "{", "}", ",", ".", ";"]);
 
@@ -23,6 +23,16 @@ const tokenize = (src: string): Token[] => {
 		const ch = src[i]!;
 		if (/\s/.test(ch)) {
 			i++;
+			continue;
+		}
+		if (ch === "/" && src[i + 1] === "/") {
+			const nl = src.indexOf("\n", i + 2);
+			i = nl === -1 ? src.length : nl + 1;
+			continue;
+		}
+		if (ch === "/" && src[i + 1] === "*") {
+			const end = src.indexOf("*/", i + 2);
+			i = end === -1 ? src.length : end + 2;
 			continue;
 		}
 		if (ch === "`") {
@@ -302,9 +312,10 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, callDepth = 0): unknown 
 
 	const parseOr = (): unknown => {
 		let left = parseAnd();
-		while (match("op", "||")) {
+		while (peek().kind === "op" && (peek().value === "||" || peek().value === "??")) {
+			const op = String(consume().value);
 			const right = parseAnd();
-			left = left ? left : right;
+			left = op === "??" ? (left !== null && left !== undefined ? left : right) : left ? left : right;
 		}
 		return left;
 	};
@@ -387,6 +398,19 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, callDepth = 0): unknown 
 	const parsePostfix = (): unknown => {
 		let val = parsePrimary();
 		for (;;) {
+			const optChain = match("op", "?.");
+			if (optChain && (val === null || val === undefined)) {
+				// Short-circuit optional chain segment (`?.[idx]` or `?.prop` or `?.prop(...)`)
+				if (match("punct", "[")) {
+					parseTernary();
+					match("punct", "]");
+				} else if (peek().kind === "ident") {
+					consume();
+					if (match("punct", "(")) parseArgs();
+				}
+				val = undefined;
+				continue;
+			}
 			if (match("punct", "[")) {
 				const idx = parseTernary();
 				match("punct", "]");
@@ -403,7 +427,7 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, callDepth = 0): unknown 
 				}
 				continue;
 			}
-			if (match("punct", ".")) {
+			if (optChain || match("punct", ".")) {
 				const prop = consume();
 				if (prop.kind !== "ident") break;
 				const propName = String(prop.value);
@@ -433,6 +457,20 @@ const evalTokens = (tokens: Token[], scope: Scope = {}, callDepth = 0): unknown 
 							const r = fn(item, idx);
 							return Array.isArray(r) ? r : [r];
 						});
+					} else if (Array.isArray(val) && propName === "reduce" && typeof args[0] === "function") {
+						const fn = args[0] as (acc: unknown, v: unknown, i: number) => unknown;
+						const items = val.slice(0, 500);
+						if (args.length >= 2) {
+							let acc = args[1];
+							for (let idx = 0; idx < items.length; idx++) acc = fn(acc, items[idx], idx);
+							val = acc;
+						} else if (items.length > 0) {
+							let acc = items[0];
+							for (let idx = 1; idx < items.length; idx++) acc = fn(acc, items[idx], idx);
+							val = acc;
+						} else {
+							val = undefined;
+						}
 					} else if (Array.isArray(val) && propName === "find" && typeof args[0] === "function") {
 						const fn = args[0] as (v: unknown, i: number) => unknown;
 						val = val.slice(0, 500).find((item, idx) => Boolean(fn(item, idx)));

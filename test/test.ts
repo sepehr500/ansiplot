@@ -223,6 +223,82 @@ const pts = [{ d: "A", v: 0.5 }, { d: "B", v: 0.5 }, { d: "C", v: 0.5 }];
 	assert.ok(radPlain.includes("avg"), "RuleY label must remain visible");
 }
 
+// 7. Expression upgrades (??, ?., .reduce(), /* block comments */, nested templates) + ugly-data edge cases & fuzzing
+{
+	assert.equal(evalExpr("0 ?? 99"), 0);
+	assert.equal(evalExpr("null ?? 99"), 99);
+	assert.equal(evalExpr("missing ?? 'ok'"), "ok");
+	assert.equal(evalExpr("obj?.a?.b", { obj: { a: { b: 42 } } }), 42);
+	assert.equal(evalExpr("obj?.nope?.b", { obj: { a: 1 } }), undefined);
+	assert.equal(evalExpr("arr?.[1]", { arr: [10, 20, 30] }), 20);
+	assert.equal(evalExpr("arr.reduce((s, x) => s + x, 0)", { arr: [1, 2, 3, 4] }), 10);
+
+	const commentChain = `
+/* leading comment */
+const nums = [1, 2, 3, 4]
+  /* inline chain comment */
+  .filter((n) => n > 1)
+  .map((n) => n * 10);
+const total = nums.reduce((a, b) => a + b, 0);
+const msg = \`sum=\${total ?? 0}\`;
+<Card><Text>{msg}</Text></Card>
+`;
+	const ccPlain = renderJsx(commentChain, { width: 60 }).lines.map(stripAnsi).join("\n");
+	assert.ok(ccPlain.includes("sum=90"), `Expected sum=90, got:\n${ccPlain}`);
+
+	// Ugly data: empty arrays, single point, all-zero stacks, negative values, NaN/null gaps, 32 dense bands
+	const uglySpecs = [
+		`const d = []; <Plot data={d} height={8}><BarY x="k" y="v" /></Plot>`,
+		`const d = []; <Plot data={d} height={8}><LineY x="x" y="y" /><Dot x="x" y="y" /></Plot>`,
+		`const d = [{ k: "only", v: 0 }]; <Plot data={d} height={8}><BarY x="k" y="v" /></Plot>`,
+		`const d = [{ x: 1, y: 5 }]; <Plot data={d} height={8}><LineY x="x" y="y" /><Dot x="x" y="y" /></Plot>`,
+		`const d = [{ c: "A", v: 0 }, { c: "A", v: 0 }, { c: "B", v: -12 }, { c: "C", v: null }]; <Plot data={d} height={8}><BarY x="c" y="v" /></Plot>`,
+		`const d = range(1, 33).map((i) => ({ d: \`D\${i}\`, a: i % 5 === 0 ? 0 : i * 3, b: i > 16 ? i : 0 }));
+		const rows = d.flatMap((r) => [{ d: r.d, s: "a", v: r.a }, { d: r.d, s: "b", v: r.b }]);
+		<Plot data={rows} height={9} grid y={{ zero: true }}><BarY x="d" y="v" fill="s" stack /><RuleX x="D16" label="half" /></Plot>`,
+		`const d = [{ g: "A", v: 10 }, { g: "A", v: 10 }, { g: "A", v: 10 }]; <Plot data={d} height={8}><BoxX x="v" y="g" /></Plot>`,
+		`const d = [{ x: "A", y: "1", v: 0 }]; <Plot data={d} height={6}><Cell x="x" y="y" fill="v" label /></Plot>`,
+	];
+	for (let i = 0; i < uglySpecs.length; i++) {
+		const spec = uglySpecs[i]!;
+		for (const w of [48, 76, 110]) {
+			const r = renderJsx(spec, { width: w });
+			for (const line of r.lines) {
+				assert.ok(visibleWidth(line) <= w, `Ugly spec #${i} overflowed width ${w}`);
+			}
+			const ansiSvg = r.buffer.toSvg();
+			assert.ok(ansiSvg.startsWith("<svg") && ansiSvg.endsWith("</svg>"));
+		}
+		const hdSvg = renderJsxToHdSvg(spec, { width: 640 });
+		assert.ok(hdSvg.startsWith("<svg") && hdSvg.includes("</svg>"), `Ugly spec #${i} HD SVG failed`);
+	}
+
+	// Deterministic pseudo-random fuzzing across 30 generated specs
+	let seed = 1337;
+	const rand = () => {
+		seed = (seed * 1664525 + 1013904223) >>> 0;
+		return seed / 0x100000000;
+	};
+	const markTypes = ["BarY", "BarX", "LineY", "AreaY", "Dot"] as const;
+	for (let t = 0; t < 30; t++) {
+		const mark = markTypes[t % markTypes.length]!;
+		const n = Math.floor(rand() * 25); // includes n=0 and n=1
+		const useNeg = rand() > 0.5;
+		const rows = Array.from({ length: n }, (_, i) => ({
+			k: mark === "LineY" || mark === "AreaY" || mark === "Dot" ? i : `C${i}`,
+			v: rand() < 0.15 ? 0 : Math.round((rand() * 100 - (useNeg ? 40 : 0)) * 10) / 10,
+			g: i % 2 === 0 ? "A" : "B",
+		}));
+		const isHoriz = mark === "BarX";
+		const attrs = isHoriz ? `x="v" y="k" fill="g"` : `x="k" y="v" ${mark === "LineY" || mark === "Dot" ? 'stroke="g"' : 'fill="g"'}`;
+		const src = `const d = ${JSON.stringify(rows)}; <Plot data={d} height={9} grid><${mark} ${attrs} /></Plot>`;
+		const res = renderJsx(src, { width: 72 });
+		for (const line of res.lines) assert.ok(visibleWidth(line) <= 72, `Fuzz #${t} (${mark}, n=${n}) overflowed`);
+		const hd = renderJsxToHdSvg(src, { width: 600 });
+		assert.ok(hd.startsWith("<svg") && hd.includes("</svg>"), `Fuzz #${t} (${mark}, n=${n}) HD SVG failed`);
+	}
+}
+
 console.log(
-	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
+	`PASS: text, expr, scales, transforms, ${GALLERY.length} gallery archetypes (${totalRenders} width renders, ${totalPrefixes} streaming prefixes, ugly-data & 30 fuzz specs, ANSI & HD Vector SVG export, Kitty Graphics, light/dark themes)!`,
 );

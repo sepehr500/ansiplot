@@ -1,42 +1,30 @@
 /**
- * True High-DPI Vector SVG renderer for <Plot> Grammar of Graphics.
- * Compiles the exact same <Plot> JSX & marks as the ANSI CellBuffer engine into
- * Retina anti-aliased vector graphics (smooth curves, rounded bars, real gradients,
- * Tukey boxplots, fx/fy facets) — ready for Kitty Graphics Protocol or web/docs export.
+ * True High-DPI Vector SVG painter for <Plot> Grammar of Graphics.
+ * Consumes the exact same `planPlot()` IR as the ANSI CellBuffer painter — zero drift between ANSI and HD Kitty / SVG.
  */
 
 import { compileStreamingJsx, computeScope, type ElementNode } from "../core/compiler.ts";
 import { evalExpr, type Scope } from "../core/expr.ts";
 import { renderJsx } from "../core/layout.ts";
-import { getThemePalette, resolveColor, type ThemeInput, type ThemePalette } from "../core/style.ts";
+import { getThemePalette, resolveColor, type ThemeInput } from "../core/style.ts";
 import {
 	createBandScale,
-	createColorScale,
 	createContinuousScale,
 	createPointScale,
 	formatSingleValue,
 	formatTickSet,
 	formatTimeTicks,
-	isTimeSeriesValues,
-	parseTimeValue,
-	type ColorScale,
-	type ColorScaleConfig,
 	type PositionScale,
-	type PositionScaleConfig,
 } from "./scales.ts";
+import { applyWindow, resolveChannel } from "./transforms.ts";
 import {
-	applyBin,
-	applyGroup,
-	applyWindow,
-	computeBoxStats,
-	computeStack,
-	normalizeRows,
-	resolveChannel,
-	sortOrdinalDomain,
-	type ReducerName,
-	type Row,
-} from "./transforms.ts";
-import type { PlotMarkInput } from "./render.ts";
+	isNumVal,
+	planPlot,
+	scalePosContinuousCenter as scalePos,
+	toAxisNum,
+	type PlotMarkInput,
+	type PreparedMark,
+} from "./plan.ts";
 
 export interface HdSvgOptions {
 	/** Target pixel width (default: 680). */
@@ -62,75 +50,6 @@ const hexLum = (hex: string): number => {
 };
 
 const contrastTextOn = (bgHex: string): string => (hexLum(bgHex) > 0.44 ? "#0c1117" : "#f8fafc");
-
-const isNumVal = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
-const asScaleCfg = (v: unknown): PositionScaleConfig =>
-	v && typeof v === "object" && !Array.isArray(v) ? (v as PositionScaleConfig) : {};
-
-const asColorCfg = (v: unknown): ColorScaleConfig =>
-	v && typeof v === "object" && !Array.isArray(v) ? (v as ColorScaleConfig) : {};
-
-const parseColorOrChannel = (
-	spec: unknown,
-	rows: Row[],
-	palette: ThemePalette,
-): { literal?: string; channel?: string } => {
-	if (typeof spec !== "string" || !spec.trim()) return {};
-	const lit = resolveColor(spec, palette);
-	if (lit) return { literal: lit };
-	if (rows.some((r) => Object.prototype.hasOwnProperty.call(r, spec))) return { channel: spec };
-	return { channel: spec };
-};
-
-const inferChannelKind = (vals: unknown[]): "numeric" | "categorical" => {
-	const defined = vals.filter((v) => v !== null && v !== undefined && v !== "");
-	if (defined.length === 0) return "numeric";
-	return defined.every((v) => typeof v === "number" && Number.isFinite(v)) ? "numeric" : "categorical";
-};
-
-const scalePos = (scale: PositionScale, v: unknown): number | undefined => {
-	if (v === null || v === undefined) return undefined;
-	if (scale.kind === "continuous") {
-		if (scale.type === "time") {
-			const t = parseTimeValue(v) ?? (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-			return t !== undefined ? scale.apply(t) : undefined;
-		}
-		const n = Number(v);
-		return Number.isFinite(n) ? scale.apply(n) : undefined;
-	}
-	const s = String(v);
-	if (scale.kind === "band") {
-		const a = scale.apply(s);
-		return a === undefined ? undefined : a + scale.bandwidth / 2;
-	}
-	return scale.apply(s);
-};
-
-interface PreparedMark {
-	tag: string;
-	props: Record<string, unknown>;
-	text?: string;
-	rows: Row[];
-	xSpec?: unknown;
-	ySpec?: unknown;
-	x1Spec?: unknown;
-	x2Spec?: unknown;
-	y1Spec?: unknown;
-	y2Spec?: unknown;
-	fillLiteral?: string;
-	fillChannel?: string;
-	strokeLiteral?: string;
-	strokeChannel?: string;
-	zChannel?: string;
-	rChannel?: string;
-	symbolChannel?: string;
-	textChannel?: string;
-	fxVals?: string[];
-	fyVals?: string[];
-	stackY?: Map<number, [number, number]>;
-	stackX?: Map<number, [number, number]>;
-}
 
 const drawSymbolSvg = (shapeIdx: number, cx: number, cy: number, r: number, fill: string, strokeBg: string): string => {
 	const x = cx.toFixed(1);
@@ -169,385 +88,16 @@ const renderPlotHdSvgFromMarks = (
 	const mono = "'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace";
 
 	const W = Math.max(420, Math.round(opts.width ?? 680));
-	const plotData = normalizeRows(plotProps.data);
-	const xCfg = asScaleCfg(plotProps.x);
-	const yCfg = asScaleCfg(plotProps.y);
-	const colorCfg = asColorCfg(plotProps.color);
-	const globalGrid = Boolean(plotProps.grid);
-	const fxField = typeof plotProps.fx === "string" ? plotProps.fx : undefined;
-	const fyField = typeof plotProps.fy === "string" ? plotProps.fy : undefined;
-
-	if (typeof plotProps.xLabel === "string" && xCfg.label === undefined) xCfg.label = plotProps.xLabel;
-	if (typeof plotProps.yLabel === "string" && yCfg.label === undefined) yCfg.label = plotProps.yLabel;
-	if (typeof plotProps.scheme === "string" && colorCfg.scheme === undefined) colorCfg.scheme = plotProps.scheme;
-	if (typeof plotProps.legend === "boolean" && colorCfg.legend === undefined) colorCfg.legend = plotProps.legend;
-
-	const prepared: PreparedMark[] = [];
-	const xRawValues: unknown[] = [];
-	const yRawValues: unknown[] = [];
-	const colorRawValues: unknown[] = [];
-	const rRawValues: number[] = [];
-	const symbolRawValues: string[] = [];
-	const fxDomainSet = new Set<string>();
-	const fyDomainSet = new Set<string>();
-
-	let requireXBand = false;
-	let requireYBand = false;
-	let preferXZero = false;
-	let preferYZero = false;
-	let legendShape: "dot" | "line" | "bar" = "dot";
-
-	let sortXRequest: { order: "asc" | "desc"; reduce: ReducerName; limit?: number; byField: string } | undefined;
-	let sortYRequest: { order: "asc" | "desc"; reduce: ReducerName; limit?: number; byField: string } | undefined;
-
-	for (const m of rawMarks) {
-		const tag = m.tag;
-		const mp = m.props;
-		let rows = mp.data !== undefined ? normalizeRows(mp.data) : plotData;
-
-		const isLiteralCoord = (v: unknown): boolean => {
-			if (typeof v === "number") return true;
-			if (typeof v === "string" && v.length > 0) {
-				return !rows.some((r) => Object.prototype.hasOwnProperty.call(r, v));
-			}
-			return false;
-		};
-
-		let xSpec: unknown = mp.x;
-		let ySpec: unknown = mp.y;
-		let x1Spec: unknown = mp.x1;
-		let x2Spec: unknown = mp.x2;
-		let y1Spec: unknown = mp.y1;
-		let y2Spec: unknown = mp.y2;
-
-		if (tag === "RuleY" && mp.data === undefined && mp.y !== undefined && (rows.length === 0 || isLiteralCoord(mp.y))) {
-			rows = [{ y: mp.y }];
-			ySpec = "y";
-		} else if (tag === "RuleX" && mp.data === undefined && mp.x !== undefined && (rows.length === 0 || isLiteralCoord(mp.x))) {
-			rows = [{ x: mp.x }];
-			xSpec = "x";
-		} else if (tag === "Rect" && mp.data === undefined && (isLiteralCoord(mp.x1) || isLiteralCoord(mp.x2) || isLiteralCoord(mp.y1) || isLiteralCoord(mp.y2))) {
-			rows = [{ x1: mp.x1, x2: mp.x2, y1: mp.y1, y2: mp.y2 }];
-			if (mp.x1 !== undefined) x1Spec = "x1";
-			if (mp.x2 !== undefined) x2Spec = "x2";
-			if (mp.y1 !== undefined) y1Spec = "y1";
-			if (mp.y2 !== undefined) y2Spec = "y2";
-		} else if (tag === "TextMark" && mp.data === undefined && (rows.length === 0 || (isLiteralCoord(mp.x) && isLiteralCoord(mp.y)))) {
-			rows = [{ x: mp.x, y: mp.y, text: mp.text ?? m.text ?? "" }];
-			xSpec = "x";
-			ySpec = "y";
-		}
-
-		const fillParsed = parseColorOrChannel(
-			mp.fill ?? (tag.startsWith("Bar") || tag.startsWith("Rect") || tag === "Cell" || tag.startsWith("Area") || tag.startsWith("Box") ? mp.color : undefined),
-			rows,
-			palette,
-		);
-		const strokeParsed = parseColorOrChannel(
-			mp.stroke ?? (tag.startsWith("Line") || tag === "Dot" || tag.startsWith("Rule") || tag.startsWith("Tick") || tag === "Link" ? mp.color : undefined),
-			rows,
-			palette,
-		);
-		const groupField = typeof mp.z === "string" ? mp.z : fillParsed.channel ?? strokeParsed.channel;
-		const markFxField = typeof mp.fx === "string" ? mp.fx : fxField;
-		const markFyField = typeof mp.fy === "string" ? mp.fy : fyField;
-
-		const binCfg = mp.binX ?? mp.binY ?? mp.bin;
-		if (binCfg) {
-			const isBinY = mp.binY !== undefined || tag === "RectX";
-			const binField = typeof binCfg === "string" ? binCfg : String(isBinY ? (ySpec ?? "value") : (xSpec ?? "value"));
-			const cfgObj = binCfg && typeof binCfg === "object" ? (binCfg as Record<string, unknown>) : {};
-			const thresholds = Number(mp.thresholds ?? cfgObj.thresholds) || undefined;
-			const reduce = (mp.reduce ?? cfgObj.reduce ?? "count") as ReducerName;
-			const valueField = typeof cfgObj.value === "string" ? cfgObj.value : undefined;
-			rows = applyBin(rows, { field: binField, valueField, groupField, facetField: markFxField ?? markFyField, thresholds, reduce, axis: isBinY ? "y" : "x" });
-			if (isBinY) {
-				y1Spec = "y1";
-				y2Spec = "y2";
-				xSpec = "x";
-			} else {
-				x1Spec = "x1";
-				x2Spec = "x2";
-				ySpec = "y";
-			}
-		} else if (mp.groupX || mp.groupY) {
-			const isGroupY = Boolean(mp.groupY);
-			const gCfg = (isGroupY ? mp.groupY : mp.groupX) as unknown;
-			const reduce = (typeof gCfg === "string" ? gCfg : typeof mp.reduce === "string" ? mp.reduce : "count") as ReducerName;
-			const keyField = String(isGroupY ? (ySpec ?? "y") : (xSpec ?? "x"));
-			const valField = typeof (isGroupY ? xSpec : ySpec) === "string" ? String(isGroupY ? xSpec : ySpec) : undefined;
-			rows = applyGroup(rows, { keyField, valueField: valField, groupField, facetField: markFxField ?? markFyField, reduce, outputField: isGroupY ? "x" : "y" });
-			if (isGroupY) {
-				ySpec = keyField;
-				xSpec = "x";
-			} else {
-				xSpec = keyField;
-				ySpec = "y";
-			}
-		}
-
-		if (tag === "LineY" || tag === "AreaY" || tag === "BarY") {
-			if (xSpec === undefined) xSpec = "x";
-			if (ySpec === undefined) ySpec = "y";
-		}
-		if (tag === "BarX") {
-			if (xSpec === undefined) xSpec = "x";
-			if (ySpec === undefined) ySpec = "y";
-		}
-		if (tag === "BarY" || tag === "BoxY") {
-			requireXBand = true;
-			if (tag === "BarY") {
-				preferYZero = true;
-				legendShape = "bar";
-			}
-		}
-		if (tag === "BarX" || tag === "BoxX") {
-			requireYBand = true;
-			if (tag === "BarX") {
-				preferXZero = true;
-				legendShape = "bar";
-			}
-		}
-		if (tag === "RectY" && binCfg) {
-			preferYZero = true;
-			legendShape = "bar";
-		}
-		if (tag === "Cell") {
-			requireXBand = true;
-			requireYBand = true;
-			legendShape = "bar";
-		}
-		if (tag === "LineY" || tag === "Line") legendShape = "line";
-		if (tag === "AreaY" || tag === "Area") {
-			if (y1Spec === undefined && y2Spec === undefined) preferYZero = true;
-			legendShape = "bar";
-		}
-
-		if (mp.sort) {
-			if (typeof mp.sort === "string") {
-				const order = mp.sort === "asc" || mp.sort === "x" || mp.sort === "y" ? "asc" : "desc";
-				if (tag === "BarX" || tag === "BoxX") sortYRequest = { order, reduce: "sum", byField: String(xSpec ?? "x") };
-				else sortXRequest = { order, reduce: "sum", byField: String(ySpec ?? "y") };
-			} else if (typeof mp.sort === "object") {
-				const sObj = mp.sort as Record<string, unknown>;
-				const lim = typeof sObj.limit === "number" ? sObj.limit : undefined;
-				const red = (typeof sObj.reduce === "string" ? sObj.reduce : "sum") as ReducerName;
-				if (typeof sObj.x === "string") sortXRequest = { order: sObj.x.startsWith("-") ? "desc" : "asc", reduce: red, limit: lim, byField: sObj.x.replace(/^-/, "") };
-				if (typeof sObj.y === "string") sortYRequest = { order: sObj.y.startsWith("-") ? "desc" : "asc", reduce: red, limit: lim, byField: sObj.y.replace(/^-/, "") };
-			}
-		}
-
-		const pm: PreparedMark = {
-			tag,
-			props: mp,
-			text: m.text,
-			rows,
-			xSpec,
-			ySpec,
-			x1Spec,
-			x2Spec,
-			y1Spec,
-			y2Spec,
-			fillLiteral: fillParsed.literal,
-			fillChannel: fillParsed.channel,
-			strokeLiteral: strokeParsed.literal,
-			strokeChannel: strokeParsed.channel,
-			zChannel: typeof mp.z === "string" ? mp.z : undefined,
-			rChannel: typeof mp.r === "string" ? mp.r : undefined,
-			symbolChannel: typeof mp.symbol === "string" && mp.symbol.length > 1 ? mp.symbol : undefined,
-			textChannel: typeof mp.text === "string" && rows.some((r) => Object.prototype.hasOwnProperty.call(r, mp.text as string)) ? mp.text : undefined,
-		};
-
-		if (markFxField) {
-			pm.fxVals = rows.map((r) => String(r[markFxField] ?? ""));
-			for (const v of pm.fxVals) if (v !== "") fxDomainSet.add(v);
-		}
-		if (markFyField) {
-			pm.fyVals = rows.map((r) => String(r[markFyField] ?? ""));
-			for (const v of pm.fyVals) if (v !== "") fyDomainSet.add(v);
-		}
-
-		const xs = xSpec !== undefined ? resolveChannel(rows, xSpec) : [];
-		const ys = ySpec !== undefined ? resolveChannel(rows, ySpec) : [];
-		const x1s = x1Spec !== undefined ? resolveChannel(rows, x1Spec) : [];
-		const x2s = x2Spec !== undefined ? resolveChannel(rows, x2Spec) : [];
-		const y1s = y1Spec !== undefined ? resolveChannel(rows, y1Spec) : [];
-		const y2s = y2Spec !== undefined ? resolveChannel(rows, y2Spec) : [];
-
-		const offsetMode = mp.offset === "normalize" || mp.offset === "center" ? mp.offset : "zero";
-		const wantStackY =
-			(tag === "BarY" || tag === "RectY" || tag === "AreaY") &&
-			!mp.grouped &&
-			(Boolean(mp.stack) || Boolean(mp.offset) || (Boolean(fillParsed.channel) && y1Spec === undefined && y2Spec === undefined));
-		const wantStackX =
-			(tag === "BarX" || tag === "RectX") &&
-			!mp.grouped &&
-			(Boolean(mp.stack) || Boolean(mp.offset));
-
-		if (wantStackY && rows.length > 0) {
-			const keys = rows.map((_, i) => `${pm.fxVals?.[i] ?? ""}|${pm.fyVals?.[i] ?? ""}|${String(x1s[i] ?? xs[i] ?? i)}`);
-			const dupes = new Set(keys).size < keys.length;
-			if (dupes || mp.offset === "normalize" || mp.stack === true) {
-				const intervals = computeStack(keys, ys.map((v) => Number(v) || 0), offsetMode);
-				pm.stackY = new Map();
-				for (let i = 0; i < intervals.length; i++) {
-					pm.stackY.set(i, [intervals[i]!.v1, intervals[i]!.v2]);
-					yRawValues.push(intervals[i]!.v1, intervals[i]!.v2);
-				}
-				if (offsetMode === "normalize" && yCfg.percent === undefined) yCfg.percent = true;
-			}
-		}
-		if (wantStackX && rows.length > 0) {
-			const keys = rows.map((_, i) => `${pm.fxVals?.[i] ?? ""}|${pm.fyVals?.[i] ?? ""}|${String(y1s[i] ?? ys[i] ?? i)}`);
-			const dupes = new Set(keys).size < keys.length;
-			if (dupes || mp.offset === "normalize" || mp.stack === true) {
-				const intervals = computeStack(keys, xs.map((v) => Number(v) || 0), offsetMode);
-				pm.stackX = new Map();
-				for (let i = 0; i < intervals.length; i++) {
-					pm.stackX.set(i, [intervals[i]!.v1, intervals[i]!.v2]);
-					xRawValues.push(intervals[i]!.v1, intervals[i]!.v2);
-				}
-				if (offsetMode === "normalize" && xCfg.percent === undefined) xCfg.percent = true;
-			}
-		}
-
-		const isAnnotationMark = tag === "RuleX" || tag === "RuleY" || tag === "TextMark";
-		const pushDomainVal = (arr: unknown[], v: unknown) => {
-			if (v === undefined || v === null) return;
-			if (isAnnotationMark && typeof v === "string" && parseTimeValue(v) === undefined) return;
-			arr.push(v);
-		};
-
-		for (const v of xs) pushDomainVal(xRawValues, v);
-		for (const v of x1s) pushDomainVal(xRawValues, v);
-		for (const v of x2s) pushDomainVal(xRawValues, v);
-		if (!pm.stackY) {
-			for (const v of ys) pushDomainVal(yRawValues, v);
-			for (const v of y1s) pushDomainVal(yRawValues, v);
-			for (const v of y2s) pushDomainVal(yRawValues, v);
-		}
-
-		const cChan = fillParsed.channel ?? strokeParsed.channel;
-		if (cChan) for (const r of rows) if (r[cChan] !== undefined) colorRawValues.push(r[cChan]);
-		if (pm.rChannel) for (const r of rows) { const n = Number(r[pm.rChannel]); if (Number.isFinite(n)) rRawValues.push(n); }
-		if (pm.symbolChannel) for (const r of rows) if (r[pm.symbolChannel] !== undefined) symbolRawValues.push(String(r[pm.symbolChannel]));
-
-		prepared.push(pm);
-	}
-
-	if (prepared.length === 0) return "";
-
-	// Scale types & domains
-	const xIsTime = xCfg.type === "time" || (!requireXBand && xCfg.type === undefined && isTimeSeriesValues(xRawValues));
-	const yIsTime = yCfg.type === "time" || (!requireYBand && yCfg.type === undefined && isTimeSeriesValues(yRawValues));
-
-	const xKind =
-		xCfg.type === "band" || xCfg.type === "point"
-			? "categorical"
-			: xIsTime || xCfg.type === "linear" || xCfg.type === "log" || xCfg.type === "symlog"
-				? "numeric"
-				: requireXBand
-					? "categorical"
-					: inferChannelKind(xRawValues);
-
-	const yKind =
-		yCfg.type === "band" || yCfg.type === "point"
-			? "categorical"
-			: yIsTime || yCfg.type === "linear" || yCfg.type === "log" || yCfg.type === "symlog"
-				? "numeric"
-				: requireYBand
-					? "categorical"
-					: inferChannelKind(yRawValues);
-
-	const uniqueStrings = (vals: unknown[]): string[] => {
-		const seen = new Set<string>();
-		const out: string[] = [];
-		for (const v of vals) {
-			if (v === null || v === undefined || v === "") continue;
-			const s = String(v);
-			if (!seen.has(s)) {
-				seen.add(s);
-				out.push(s);
-			}
-		}
-		return out;
-	};
-
-	let xCatDomain = xKind === "categorical" ? (Array.isArray(xCfg.domain) ? xCfg.domain.map(String) : uniqueStrings(xRawValues)) : [];
-	let yCatDomain = yKind === "categorical" ? (Array.isArray(yCfg.domain) ? yCfg.domain.map(String) : uniqueStrings(yRawValues)) : [];
-
-	if (sortXRequest && xCatDomain.length > 0) {
-		const valsByCat = new Map<string, number[]>();
-		for (const pm of prepared) {
-			const xs = resolveChannel(pm.rows, pm.xSpec);
-			const ys = resolveChannel(pm.rows, pm.ySpec);
-			for (let i = 0; i < pm.rows.length; i++) {
-				const k = String(xs[i] ?? "");
-				const v = pm.stackY?.get(i)?.[1] ?? Number(ys[i]);
-				if (!Number.isFinite(v)) continue;
-				const arr = valsByCat.get(k) ?? [];
-				arr.push(v);
-				valsByCat.set(k, arr);
-			}
-		}
-		xCatDomain = sortOrdinalDomain(xCatDomain, valsByCat, sortXRequest.order, sortXRequest.reduce, sortXRequest.limit);
-	}
-	if (sortYRequest && yCatDomain.length > 0) {
-		const valsByCat = new Map<string, number[]>();
-		for (const pm of prepared) {
-			const xs = resolveChannel(pm.rows, pm.xSpec);
-			const ys = resolveChannel(pm.rows, pm.ySpec);
-			for (let i = 0; i < pm.rows.length; i++) {
-				const k = String(ys[i] ?? "");
-				const v = pm.stackX?.get(i)?.[1] ?? Number(xs[i]);
-				if (!Number.isFinite(v)) continue;
-				const arr = valsByCat.get(k) ?? [];
-				arr.push(v);
-				valsByCat.set(k, arr);
-			}
-		}
-		yCatDomain = sortOrdinalDomain(yCatDomain, valsByCat, sortYRequest.order, sortYRequest.reduce, sortYRequest.limit);
-	}
-
-	const toAxisNum = (v: unknown, isTime: boolean): number | undefined => {
-		if (isTime) return parseTimeValue(v) ?? (isNumVal(v) ? v : undefined);
-		return isNumVal(v) ? v : undefined;
-	};
-	const xNums = xRawValues.map((v) => toAxisNum(v, xIsTime)).filter(isNumVal);
-	const yNums = yRawValues.map((v) => toAxisNum(v, yIsTime)).filter(isNumVal);
-	const xDom0 = toAxisNum(xCfg.domain?.[0], xIsTime);
-	const xDom1 = toAxisNum(xCfg.domain?.[1], xIsTime);
-	const yDom0 = toAxisNum(yCfg.domain?.[0], yIsTime);
-	const yDom1 = toAxisNum(yCfg.domain?.[1], yIsTime);
-	const xNumExtent: [number, number] = [
-		xDom0 !== undefined ? xDom0 : xNums.length > 0 ? Math.min(...xNums) : 0,
-		xDom1 !== undefined ? xDom1 : xNums.length > 0 ? Math.max(...xNums) : 1,
-	];
-	const yNumExtent: [number, number] = [
-		yDom0 !== undefined ? yDom0 : yNums.length > 0 ? Math.min(...yNums) : 0,
-		yDom1 !== undefined ? yDom1 : yNums.length > 0 ? Math.max(...yNums) : 1,
-	];
-
-	const colorScale: ColorScale | undefined =
-		colorRawValues.length > 0 ? createColorScale(colorRawValues, palette, colorCfg, cardBg) : undefined;
-	const rMin = rRawValues.length > 0 ? Math.min(...rRawValues) : 0;
-	const rMax = rRawValues.length > 0 ? Math.max(...rRawValues) : 1;
+	const plan = planPlot(plotProps, rawMarks, palette, cardBg);
+	if (!plan) return "";
+	const {
+		prepared, xCfg, yCfg, globalGrid, xKind, yKind, xIsTime, yIsTime,
+		xCatDomain, yCatDomain, xNumExtent, yNumExtent, preferXZero, preferYZero, requireXBand,
+		legendShape, colorScale, rMin, rMax, symbolOrder, fxValues, fyValues, hasFx, hasFy,
+		isCellPlot, showYAxis, showXAxis, title, subtitle, showLegend,
+	} = plan;
 	const symbolMap = new Map<string, number>();
-	for (const s of uniqueStrings(symbolRawValues)) symbolMap.set(s, symbolMap.size);
-
-	const fxValues = fxDomainSet.size > 0 ? [...fxDomainSet] : [""];
-	const fyValues = fyDomainSet.size > 0 ? [...fyDomainSet] : [""];
-	const hasFx = fxDomainSet.size > 1;
-	const hasFy = fyDomainSet.size > 1;
-	const isCellPlot = prepared.some((m) => m.tag === "Cell");
-	const showYAxis = yCfg.axis !== null && yCfg.axis !== false && yCfg.axis !== "none";
-	const showXAxis = xCfg.axis !== null && xCfg.axis !== false && xCfg.axis !== "none";
-
-	const title = typeof plotProps.title === "string" ? plotProps.title : undefined;
-	const subtitle = typeof plotProps.subtitle === "string" ? plotProps.subtitle : undefined;
-	const showLegend =
-		colorCfg.legend !== false &&
-		(Boolean(colorScale) || symbolMap.size > 0 || prepared.some((m) => typeof m.props.name === "string"));
+	for (const s of symbolOrder) symbolMap.set(s, symbolMap.size);
 
 	// Compute crisp layout heights in pixels
 	const padX = 24;
@@ -1167,22 +717,15 @@ const renderPlotHdSvgFromMarks = (
 
 				if (tag === "BoxX" || tag === "BoxY") {
 					const isHoriz = tag === "BoxX";
-					const catVals = resolveChannel(pm.rows, isHoriz ? pm.ySpec : pm.xSpec);
-					const numVals = resolveChannel(pm.rows, isHoriz ? pm.xSpec : pm.ySpec);
-					const byCat = new Map<string, number[]>();
-					for (let i = 0; i < pm.rows.length; i++) {
-						if (!matchesFacet(pm, i)) continue;
-						const k = String(catVals[i] ?? "");
-						const v = Number(numVals[i]);
-						if (!Number.isFinite(v)) continue;
-						const arr = byCat.get(k) ?? [];
-						arr.push(v);
-						byCat.set(k, arr);
-					}
-					const col = pm.fillLiteral ?? pm.strokeLiteral ?? palette.blue;
-					for (const [cat, nums] of byCat.entries()) {
-						const stats = computeBoxStats(cat, nums);
-						if (!stats) continue;
+					const fk = `${hasFx ? fxVal : ""}\0${hasFy ? fyVal : ""}`;
+					for (const entry of pm.boxStats ?? []) {
+						if ((hasFx || hasFy) && entry.facetKey !== fk) continue;
+						const stats = entry.stats;
+						const cat = stats.category;
+						const col =
+							pm.fillLiteral ??
+							pm.strokeLiteral ??
+							(entry.colorVal !== undefined && colorScale ? colorScale.apply(entry.colorVal) : palette.blue);
 						if (isHoriz) {
 							const cy = scalePos(yScale, cat);
 							const bh = yScale.kind === "band" ? Math.min(22, yScale.bandwidth * 0.72) : 16;
