@@ -1,0 +1,73 @@
+{
+  "name": "ansiplot",
+  "version": "0.1.0",
+  "description": "Observable Plot–inspired Grammar of Graphics, streaming JSX, and Yoga Flexbox rendering for terminals — standalone library & Pi package.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sepehr Sobhani",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sepehr500/ansiplot.git"
+  },
+  "homepage": "https://github.com/sepehr500/ansiplot#readme",
+  "keywords": [
+    "terminal",
+    "ansi",
+    "plot",
+    "charts",
+    "data-visualization",
+    "grammar-of-graphics",
+    "observable-plot",
+    "tui",
+    "jsx",
+    "yoga",
+    "cli",
+    "pi-package"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./pi": "./src/adapters/pi.ts"
+  },
+  "bin": {
+    "ansiplot": "./src/cli.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./src/adapters/pi.ts"
+    ]
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/test.ts",
+    "gallery": "node src/cli.ts",
+    "docs:gallery": "node src/cli.ts --export docs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {
+    "yoga-layout": "^3.2.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-tui": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  }
+}

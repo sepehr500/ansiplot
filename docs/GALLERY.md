@@ -1,0 +1,546 @@
+# ansiplot Visualization Gallery
+
+All **20** examples below are auto-generated directly from [`src/gallery.ts`](../src/gallery.ts) (our single source of truth that also powers `/ui gallery`, `ansiplot gallery`, and `npm test`).
+
+## Trends
+
+### Confidence Band + Multi-Line + Target Rule
+
+Layers <AreaY y1 y2>, <RuleY> target annotation, and two <LineY> series on shared scales.
+
+![Confidence Band + Multi-Line + Target Rule](./gallery/confidence-band.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const rows = [
+  { m: 1, rev: 18, base: 14, lo: 15, hi: 21 },
+  { m: 2, rev: 24, base: 16, lo: 20, hi: 28 },
+  { m: 3, rev: 22, base: 18, lo: 18, hi: 26 },
+  { m: 4, rev: 31, base: 21, lo: 27, hi: 35 },
+  { m: 5, rev: 39, base: 23, lo: 34, hi: 44 },
+  { m: 6, rev: 46, base: 26, lo: 40, hi: 52 },
+  { m: 7, rev: 53, base: 28, lo: 47, hi: 59 },
+  { m: 8, rev: 62, base: 31, lo: 55, hi: 69 }
+]
+<Card>
+  <Plot data={rows} title="ARR Forecast Band ($k)" height={12} grid y={{ prefix: "$", unit: "k", zero: true }} x={{ label: "Month" }}>
+    <AreaY x="m" y1="lo" y2="hi" fill="accent" opacity={0.22} />
+    <RuleY y={35} label="Target $35k" stroke="dim" />
+    <LineY x="m" y="base" stroke="muted" name="Baseline" />
+    <LineY x="m" y="rev" stroke="accent" name="Actual" marker />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Noisy Signal + Moving Average Window
+
+Combines raw points with <LineY window={5} mode="braille"> rolling smoothing.
+
+![Noisy Signal + Moving Average Window](./gallery/rolling-window.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const sig = range(0, 36).map((t) => ({
+  t,
+  raw: round(50 + 22 * sin(t / 4.5) + ((t * 17) % 13) - 6, 1)
+}))
+<Card>
+  <Plot data={sig} title="Throughput (Raw vs 5-Step Moving Avg)" height={12} grid y={{ unit: "rps" }} x={{ label: "Tick" }}>
+    <LineY x="t" y="raw" stroke="dim" mode="braille" name="Raw" />
+    <LineY x="t" y="raw" window={5} stroke="accent" mode="braille" name="5-pt Mean" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Stacked Area Chart
+
+Implicit stacking of multi-series <AreaY> over time.
+
+![Stacked Area Chart](./gallery/stacked-area.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const traffic = [
+  { d: 1, src: "Organic", v: 18 }, { d: 1, src: "Paid", v: 9 },  { d: 1, src: "Direct", v: 12 },
+  { d: 2, src: "Organic", v: 22 }, { d: 2, src: "Paid", v: 11 }, { d: 2, src: "Direct", v: 13 },
+  { d: 3, src: "Organic", v: 28 }, { d: 3, src: "Paid", v: 14 }, { d: 3, src: "Direct", v: 15 },
+  { d: 4, src: "Organic", v: 35 }, { d: 4, src: "Paid", v: 16 }, { d: 4, src: "Direct", v: 17 },
+  { d: 5, src: "Organic", v: 44 }, { d: 5, src: "Paid", v: 19 }, { d: 5, src: "Direct", v: 20 }
+]
+<Card>
+  <Plot data={traffic} title="Weekly Traffic by Channel (k)" height={12} grid y={{ unit: "k", zero: true }} x={{ label: "Week" }}>
+    <AreaY x="d" y="v" fill="src" stack opacity={0.55} />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Comparisons
+
+### Diverging Threshold Horizontal Bars
+
+Uses color={{ type: 'threshold', domain: [0], range: ['error', 'success'] }} + <RuleX x={0} />.
+
+![Diverging Threshold Horizontal Bars](./gallery/diverging-bars.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const deltas = [
+  { seg: "Enterprise", delta: 5.4 },
+  { seg: "Mid-Market", delta: 2.6 },
+  { seg: "Self-Serve", delta: 0.8 },
+  { seg: "Services", delta: -1.9 },
+  { seg: "Legacy", delta: -4.2 }
+]
+<Card>
+  <Plot data={deltas} title="QoQ Gross Margin Delta (pp)" height={10} grid x={{ unit: "pp" }} color={{ type: "threshold", domain: [0], range: ["error", "success"] }}>
+    <BarX x="delta" y="seg" fill="delta" sort={{ y: "-x" }} label />
+    <RuleX x={0} solid />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### 100% Normalized Stacked Vertical Bars
+
+Seamless dual-color ⅛-block sub-cell boundaries via <BarY stack offset="normalize">.
+
+![100% Normalized Stacked Vertical Bars](./gallery/stacked-100.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const mix = [
+  { yr: "2022", tier: "Core", v: 64 }, { yr: "2022", tier: "Add-ons", v: 25 }, { yr: "2022", tier: "Usage", v: 11 },
+  { yr: "2023", tier: "Core", v: 56 }, { yr: "2023", tier: "Add-ons", v: 28 }, { yr: "2023", tier: "Usage", v: 16 },
+  { yr: "2024", tier: "Core", v: 49 }, { yr: "2024", tier: "Add-ons", v: 30 }, { yr: "2024", tier: "Usage", v: 21 },
+  { yr: "2025", tier: "Core", v: 42 }, { yr: "2025", tier: "Add-ons", v: 33 }, { yr: "2025", tier: "Usage", v: 25 }
+]
+<Card>
+  <Plot data={mix} title="Revenue Mix by Product Tier (100%)" height={12} grid>
+    <BarY x="yr" y="v" fill="tier" stack offset="normalize" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Grouped Vertical Bars
+
+Side-by-side cohort comparison with <BarY grouped>.
+
+![Grouped Vertical Bars](./gallery/grouped-bars.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const cohorts = [
+  { q: "Q1", grp: "V1", ms: 48 }, { q: "Q1", grp: "V2", ms: 24 },
+  { q: "Q2", grp: "V1", ms: 45 }, { q: "Q2", grp: "V2", ms: 21 },
+  { q: "Q3", grp: "V1", ms: 42 }, { q: "Q3", grp: "V2", ms: 18 },
+  { q: "Q4", grp: "V1", ms: 39 }, { q: "Q4", grp: "V2", ms: 15 }
+]
+<Card>
+  <Plot data={cohorts} title="P95 Latency: V1 vs V2 (ms)" height={11} grid y={{ unit: "ms", zero: true }}>
+    <BarY x="q" y="ms" fill="grp" grouped />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Dumbbell Range Plot
+
+Composes <Link x1 x2 y> with two <Dot> marks to show before → after deltas.
+
+![Dumbbell Range Plot](./gallery/dumbbell.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const db = [
+  { region: "US-East", v1: 42, v2: 19 },
+  { region: "US-West", v1: 58, v2: 24 },
+  { region: "EU-Cent", v1: 64, v2: 28 },
+  { region: "AP-South", v1: 91, v2: 39 }
+]
+<Card>
+  <Plot data={db} title="Cold Start Reduction: v1 → v2 (ms)" height={10} grid x={{ unit: "ms", zero: true }}>
+    <Link x1="v1" x2="v2" y="region" stroke="border" />
+    <Dot x="v1" y="region" stroke="muted" name="v1" />
+    <Dot x="v2" y="region" stroke="success" name="v2" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Slope Chart
+
+Angled Braille <Link> connectors comparing two time periods on shared scales.
+
+![Slope Chart](./gallery/slope-chart.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const slopes = [
+  { name: "Rust", a: "2024", b: "2025", y1: 18, y2: 34 },
+  { name: "Go", a: "2024", b: "2025", y1: 31, y2: 29 },
+  { name: "TS", a: "2024", b: "2025", y1: 42, y2: 46 },
+  { name: "Python", a: "2024", b: "2025", y1: 38, y2: 44 }
+]
+<Card>
+  <Plot data={slopes} title="Language Adoption Share (%)" height={11} grid x={{ domain: ["2024", "2025"] }} y={{ unit: "%", domain: [10, 52] }}>
+    <Link x1="a" y1="y1" x2="b" y2="y2" stroke="name" />
+    <Dot x="a" y="y1" stroke="name" />
+    <Dot x="b" y="y2" stroke="name" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Bullet KPI Attainment Chart
+
+Layers <BarX> capacity track, <BarX label> actual attainment, and <TickX> target line.
+
+![Bullet KPI Attainment Chart](./gallery/bullet-chart.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const kpis = [
+  { kpi: "MRR", actual: 84, target: 90, cap: 100 },
+  { kpi: "NRR", actual: 96, target: 92, cap: 100 },
+  { kpi: "CSAT", actual: 78, target: 85, cap: 100 }
+]
+<Card>
+  <Plot data={kpis} title="Q4 OKR Attainment vs Target (%)" height={9} x={{ domain: [0, 100], unit: "%" }}>
+    <BarX x="cap" y="kpi" fill="border" />
+    <BarX x="actual" y="kpi" fill="accent" label />
+    <TickX x="target" y="kpi" stroke="text" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Distributions
+
+### Histogram + p50 Rule
+
+Declarative <RectY binX thresholds={8}> over mapped raw samples + <RuleX> median callout.
+
+![Histogram + p50 Rule](./gallery/histogram.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const reqMs = [
+  14, 18, 21, 23, 25, 27, 29, 31, 33, 35,
+  36, 38, 39, 41, 42, 42, 44, 46, 48, 51,
+  54, 57, 61, 65, 70, 76, 82, 91, 102, 118
+].map((ms) => ({ ms }))
+<Card>
+  <Plot data={reqMs} title="Request Latency Histogram (n=30)" height={11} grid x={{ unit: "ms" }}>
+    <RectY x="ms" binX thresholds={8} fill="accent" />
+    <RuleX x={42} label="p50 42ms" stroke="blue" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Stacked Histogram by Tier
+
+<RectY binX fill="tier" stack> bins and stacks two cohorts automatically.
+
+![Stacked Histogram by Tier](./gallery/stacked-histogram.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const obs = [
+  ...[12, 15, 18, 19, 22, 24, 26, 28, 31, 34].map((ms) => ({ ms, tier: "Cached" })),
+  ...[25, 29, 33, 37, 41, 44, 48, 52, 57, 63].map((ms) => ({ ms, tier: "Origin" }))
+]
+<Card>
+  <Plot data={obs} title="Cache vs Origin Response Distribution" height={11} grid x={{ unit: "ms" }}>
+    <RectY x="ms" binX thresholds={7} fill="tier" stack />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Tukey Box-and-Whisker (Horizontal)
+
+<BoxX> computes quartiles, 1.5×IQR whiskers, median bar, and outliers from raw observations.
+
+![Tukey Box-and-Whisker (Horizontal)](./gallery/tukey-box-x.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const lat = [
+  ...[8, 10, 11, 12, 14, 15, 17, 31].map((ms) => ({ svc: "Edge", ms })),
+  ...[22, 26, 29, 32, 35, 38, 42, 68].map((ms) => ({ svc: "Core", ms })),
+  ...[40, 48, 53, 58, 64, 71, 77, 115].map((ms) => ({ svc: "Batch", ms }))
+]
+<Card>
+  <Plot data={lat} title="Service Latency Distribution (IQR + Outliers)" height={9} grid x={{ unit: "ms", domain: [0, 120] }}>
+    <BoxX x="ms" y="svc" fill="accent" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Tukey Box-and-Whisker (Vertical)
+
+Vertical <BoxY> quantile distribution comparison across build pipelines.
+
+![Tukey Box-and-Whisker (Vertical)](./gallery/tukey-box-y.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const builds = [
+  ...[18, 21, 24, 26, 28, 30, 33, 54].map((s) => ({ pipe: "Lint", s })),
+  ...[35, 41, 45, 49, 53, 58, 62, 88].map((s) => ({ pipe: "Unit", s })),
+  ...[60, 68, 72, 76, 82, 88, 95].map((s) => ({ pipe: "E2E", s }))
+]
+<Card>
+  <Plot data={builds} title="CI Stage Duration Quantiles (s)" height={12} grid y={{ unit: "s", domain: [0, 100] }}>
+    <BoxY x="pipe" y="s" fill="blue" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Correlations
+
+### Categorized Scatterplot + Callout
+
+<Dot stroke symbol> encodes two channels cleanly with a data-space <TextMark>.
+
+![Categorized Scatterplot + Callout](./gallery/scatterplot.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const models = [
+  { ms: 18, score: 71, tier: "Fast" }, { ms: 24, score: 74, tier: "Fast" },
+  { ms: 31, score: 77, tier: "Fast" }, { ms: 38, score: 79, tier: "Fast" },
+  { ms: 46, score: 85, tier: "Balanced" }, { ms: 54, score: 88, tier: "Balanced" },
+  { ms: 62, score: 91, tier: "Balanced" }, { ms: 68, score: 90, tier: "Balanced" },
+  { ms: 84, score: 93, tier: "Pro" }, { ms: 96, score: 95, tier: "Pro" },
+  { ms: 110, score: 96, tier: "Pro" }, { ms: 125, score: 97, tier: "Pro" }
+]
+<Card>
+  <Plot data={models} title="Eval Score vs p95 Latency (ms)" height={11} grid x={{ domain: [10, 135], label: "Latency (ms)" }} y={{ domain: [68, 100], label: "Score" }}>
+    <Dot x="ms" y="score" stroke="tier" symbol="tier" mode="glyph" />
+    <TextMark x={62} y={91} dx={2} color="accent">Pareto</TextMark>
+  </Plot>
+</Card>
+```
+
+</details>
+
+### High-Density Braille Scatter Cloud
+
+90-point 2×4 sub-pixel <Dot mode="braille"> cluster plot.
+
+![High-Density Braille Scatter Cloud](./gallery/braille-scatter.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const cloud = range(0, 90).map((i) => ({
+  x: round(20 + (i % 30) * 2.4 + 6 * sin(i), 1),
+  y: round(15 + (i % 30) * 2.1 + 10 * cos(i * 1.7) + (i >= 45 ? 16 : -8), 1),
+  grp: i >= 45 ? "Cluster B" : "Cluster A"
+}))
+<Card>
+  <Plot data={cloud} title="Embedding Projection (n=90 · 2×4 Braille)" height={12} grid x={{ label: "PC1" }} y={{ label: "PC2" }}>
+    <Dot x="x" y="y" stroke="grp" mode="braille" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### 2D Diverging RdBu Heatmap Matrix
+
+<Cell label> with diverging RdBu scale, automatic colorbar legend, and contrast-checked values.
+
+![2D Diverging RdBu Heatmap Matrix](./gallery/heatmap-rdbu.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const matrix = [
+  { reg: "AMER", q: "Q1", v: 6 },  { reg: "AMER", q: "Q2", v: 8 },  { reg: "AMER", q: "Q3", v: 4 },  { reg: "AMER", q: "Q4", v: 9 },
+  { reg: "EMEA", q: "Q1", v: -3 }, { reg: "EMEA", q: "Q2", v: 2 },  { reg: "EMEA", q: "Q3", v: 5 },  { reg: "EMEA", q: "Q4", v: 7 },
+  { reg: "APAC", q: "Q1", v: -7 }, { reg: "APAC", q: "Q2", v: -4 }, { reg: "APAC", q: "Q3", v: 1 },  { reg: "APAC", q: "Q4", v: 3 }
+]
+<Card>
+  <Plot data={matrix} title="Net Growth Variance by Region × Quarter (pp)" color={{ scheme: "rdbu", domain: [-9, 9] }}>
+    <Cell x="q" y="reg" fill="v" label />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Small Multiples
+
+### Horizontal Small Multiples (fx Facets)
+
+Splits <BarY> cleanly across regions with a shared Y scale and synchronized axes.
+
+![Horizontal Small Multiples (fx Facets)](./gallery/facets-fx.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const regional = [
+  { reg: "AMER", q: "Q1", v: 8.2 }, { reg: "AMER", q: "Q2", v: 9.4 }, { reg: "AMER", q: "Q3", v: 10.8 }, { reg: "AMER", q: "Q4", v: 12.1 },
+  { reg: "EMEA", q: "Q1", v: 4.5 }, { reg: "EMEA", q: "Q2", v: 5.1 }, { reg: "EMEA", q: "Q3", v: 5.9 }, { reg: "EMEA", q: "Q4", v: 6.8 },
+  { reg: "APAC", q: "Q1", v: 2.1 }, { reg: "APAC", q: "Q2", v: 2.6 }, { reg: "APAC", q: "Q3", v: 3.4 }, { reg: "APAC", q: "Q4", v: 4.2 }
+]
+<Card>
+  <Plot data={regional} title="Quarterly Revenue by Region ($M)" height={11} fx="reg" grid y={{ prefix: "$", unit: "M", zero: true }}>
+    <BarY x="q" y="v" fill="accent" />
+  </Plot>
+</Card>
+```
+
+</details>
+
+### Vertical Small Multiples (fy Facets)
+
+Stacks <LineY> panels vertically sharing one X axis for easy trend alignment.
+
+![Vertical Small Multiples (fy Facets)](./gallery/facets-fy.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const envs = [
+  ...[1, 2, 3, 4, 5, 6].map((h) => ({ env: "Prod", h, err: round(0.4 + 0.2 * sin(h), 2) })),
+  ...[1, 2, 3, 4, 5, 6].map((h) => ({ env: "Staging", h, err: round(1.2 + 0.5 * cos(h), 2) }))
+]
+<Card>
+  <Plot data={envs} title="5xx Error Rate by Environment (%)" height={14} fy="env" grid y={{ unit: "%", zero: true }} x={{ label: "Hour" }}>
+    <LineY x="h" y="err" stroke="env" marker />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Interactive
+
+### Interactive Threshold & Scenario Simulator
+
+Reactive useState + <Slider> + <Switch> live-updating a <Plot> threshold and KPIs.
+
+![Interactive Threshold & Scenario Simulator](./gallery/interactive-simulator.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+const [target, setTarget] = useState(40)
+const [showBand, setShowBand] = useState(true)
+const pts = [
+  { m: 1, v: 22, lo: 18, hi: 26 }, { m: 2, v: 29, lo: 24, hi: 34 },
+  { m: 3, v: 34, lo: 29, hi: 39 }, { m: 4, v: 43, lo: 37, hi: 49 },
+  { m: 5, v: 51, lo: 45, hi: 57 }, { m: 6, v: 58, lo: 51, hi: 65 }
+]
+const above = pts.filter((p) => p.v >= target).length
+<Card>
+  <Box flexDirection="row" justifyContent="space-between">
+    <Text bold>Target Attainment Simulator</Text>
+    <Badge color={above >= 3 ? "success" : "warning"}>{above}/6 months ≥ {target}</Badge>
+  </Box>
+  <Slider label="Target threshold" value={target} min={20} max={60} step={5} unit="k" onChange={setTarget} />
+  <Switch label="Show confidence band" checked={showBand} onChange={setShowBand} />
+  <Plot data={pts} height={10} grid y={{ prefix: "$", unit: "k", zero: true }}>
+    <AreaY x="m" y1="lo" y2="hi" fill="accent" opacity={showBand ? 0.22 : 0} />
+    <RuleY y={target} label={`Target ${target}k`} stroke="blue" />
+    <LineY x="m" y="v" stroke="accent" marker />
+  </Plot>
+</Card>
+```
+
+</details>
+
+## Diagrams & Layout
+
+### Pipeline Flow, Trace Waterfall & Tree
+
+Non-tabular engineering visuals: <Flow>, <Timeline>, and <Tree> inside a single <Card>.
+
+![Pipeline Flow, Trace Waterfall & Tree](./gallery/diagrams-suite.svg)
+
+<details>
+<summary>JSX Source</summary>
+
+```jsx
+<Card title="Request Execution Overview">
+  <Flow steps={[
+    { title: "Edge CDN", sub: "TLS · 4ms", color: "teal" },
+    { title: "API Router", sub: "Auth · 11ms", color: "blue" },
+    { title: "Plot Engine", sub: "Yoga · 2ms", color: "accent" }
+  ]} />
+  <Divider />
+  <Timeline unit="ms" max={40} lanes={[
+    { label: "Total", start: 0, end: 36, color: "accent" },
+    { label: "DNS + TLS", start: 0, end: 9, color: "teal" },
+    { label: "Query", start: 9, end: 29, color: "blue" },
+    { label: "Render", start: 29, end: 36, color: "success" }
+  ]} />
+  <Divider />
+  <Tree nodes={[
+    { label: "ansiplot/", note: "1 runtime dep", children: [
+      { label: "src/plot/", note: "scales · transforms · marks", color: "accent" },
+      { label: "src/core/", note: "Yoga Flexbox → CellBuffer" },
+      { label: "src/gallery.ts", note: "20 examples + test spec" }
+    ]}
+  ]} />
+</Card>
+```
+
+</details>
