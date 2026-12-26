@@ -1102,6 +1102,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 
 			// Deferred top-layer annotations (Rule labels so data curves never erase them!)
 			const topAnnotations: Array<{ x: number; y: number; text: string; fg: string }> = [];
+			const deferredBarXLabels: Array<{ px1: number; px2: number; v2: number; row: number; color: string; lbl: string }> = [];
 
 			for (const pm of prepared) {
 				const tag = pm.tag;
@@ -1259,21 +1260,7 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 
 						if (showLabels && !pm.stackX) {
 							const lbl = formatSingleValue(v2, { prefix: xCfg.prefix, unit: xCfg.unit, percent: xCfg.percent });
-							const lw = visibleWidth(lbl);
-							if (v2 >= 0) {
-								const lx = Math.ceil(Math.max(px1, px2)) + 1;
-								if (lx + lw <= pX + pW) {
-									const curBg = buf.getCell(lx, labelRow)?.bg ?? bgHex;
-									buf.drawText(lx, labelRow, lw, lbl, { fg: palette.text, bg: curBg });
-								} else {
-									// Fit cleanly inside the right tip of the bar when bar reaches near right edge!
-									const inX = Math.max(pX + 1, Math.floor(Math.max(px1, px2)) - lw - 1);
-									buf.drawText(inX, labelRow, lw, lbl, { fg: contrastTextOn(color), bg: color, bold: true });
-								}
-							} else {
-								const lx = Math.floor(Math.min(px1, px2)) - lw - 1;
-								if (lx >= pX) buf.drawText(lx, labelRow, lw, lbl, { fg: palette.text, bg: bgHex });
-							}
+							deferredBarXLabels.push({ px1, px2, v2, row: labelRow, color, lbl });
 						}
 					}
 					continue;
@@ -1418,31 +1405,80 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 					}
 
 					const alpha = Number(mp.opacity ?? (pm.stackY ? 0.55 : 0.25));
-					for (const pts of groups.values()) {
-						pts.sort((a, b) => a.px - b.px);
-						if (pts.length === 0) continue;
-						const color = pts[0]!.color;
-						const fillBg = mixHex(bgHex, color, Math.max(0.12, Math.min(0.85, alpha)));
+					// Stacked areas use 2x vertical half-block (`▀`) sub-rows; translucent confidence bands use cell-bg tint so overlaid LineY curves preserve the tint cleanly.
+					if (pm.stackY) {
+						const subH = pH * 2;
+						const subColors: Array<string | null> = new Array(pW * subH).fill(null);
+						for (const pts of groups.values()) {
+							pts.sort((a, b) => a.px - b.px);
+							if (pts.length === 0) continue;
+							const color = pts[0]!.color;
+							const fillBg = mixHex(bgHex, color, Math.max(0.12, Math.min(0.85, alpha)));
 
-						for (let c = pX; c < pX + pW; c++) {
-							if (c < Math.floor(pts[0]!.px) || c > Math.ceil(pts[pts.length - 1]!.px)) continue;
-							// Linear interpolate yLo and yHi at column c
-							let yLo = pts[0]!.yLo;
-							let yHi = pts[0]!.yHi;
-							if (pts.length > 1) {
-								let idx = 0;
-								while (idx < pts.length - 2 && pts[idx + 1]!.px < c) idx++;
-								const a = pts[idx]!;
-								const b = pts[idx + 1]!;
-								const span = b.px - a.px;
-								const t = span <= 1e-6 ? 0 : Math.max(0, Math.min(1, (c - a.px) / span));
-								yLo = a.yLo + (b.yLo - a.yLo) * t;
-								yHi = a.yHi + (b.yHi - a.yHi) * t;
+							for (let c = pX; c < pX + pW; c++) {
+								if (c < Math.floor(pts[0]!.px) || c > Math.ceil(pts[pts.length - 1]!.px)) continue;
+								let yLo = pts[0]!.yLo;
+								let yHi = pts[0]!.yHi;
+								if (pts.length > 1) {
+									let idx = 0;
+									while (idx < pts.length - 2 && pts[idx + 1]!.px < c) idx++;
+									const a = pts[idx]!;
+									const b = pts[idx + 1]!;
+									const span = b.px - a.px;
+									const t = span <= 1e-6 ? 0 : Math.max(0, Math.min(1, (c - a.px) / span));
+									yLo = a.yLo + (b.yLo - a.yLo) * t;
+									yHi = a.yHi + (b.yHi - a.yHi) * t;
+								}
+								const topS = Math.max(0, Math.round((Math.min(yLo, yHi) - pY) * 2));
+								const botS = Math.min(subH - 1, Math.round((Math.max(yLo, yHi) - pY) * 2) - 1);
+								for (let sr = topS; sr <= botS; sr++) {
+									subColors[sr * pW + (c - pX)] = fillBg;
+								}
 							}
-							const topR = Math.max(pY, Math.floor(Math.min(yLo, yHi)));
-							const botR = Math.min(pY + pH - 1, Math.floor(Math.max(yLo, yHi) - 0.05));
-							for (let r = topR; r <= botR; r++) {
-								buf.setCell(c, r, " ", { bg: fillBg });
+						}
+						for (let r = 0; r < pH; r++) {
+							for (let ci = 0; ci < pW; ci++) {
+								const topC = subColors[(r * 2) * pW + ci];
+								const botC = subColors[(r * 2 + 1) * pW + ci];
+								if (!topC && !botC) continue;
+								const prevBg = buf.getCell(pX + ci, pY + r)?.bg ?? bgHex;
+								if (topC && botC && topC === botC) {
+									buf.setCell(pX + ci, pY + r, " ", { bg: topC });
+								} else if (topC && botC) {
+									buf.setCell(pX + ci, pY + r, "▀", { fg: topC, bg: botC });
+								} else if (topC) {
+									buf.setCell(pX + ci, pY + r, "▀", { fg: topC, bg: prevBg });
+								} else if (botC) {
+									buf.setCell(pX + ci, pY + r, "▄", { fg: botC, bg: prevBg });
+								}
+							}
+						}
+					} else {
+						for (const pts of groups.values()) {
+							pts.sort((a, b) => a.px - b.px);
+							if (pts.length === 0) continue;
+							const color = pts[0]!.color;
+							const fillBg = mixHex(bgHex, color, Math.max(0.12, Math.min(0.85, alpha)));
+
+							for (let c = pX; c < pX + pW; c++) {
+								if (c < Math.floor(pts[0]!.px) || c > Math.ceil(pts[pts.length - 1]!.px)) continue;
+								let yLo = pts[0]!.yLo;
+								let yHi = pts[0]!.yHi;
+								if (pts.length > 1) {
+									let idx = 0;
+									while (idx < pts.length - 2 && pts[idx + 1]!.px < c) idx++;
+									const a = pts[idx]!;
+									const b = pts[idx + 1]!;
+									const span = b.px - a.px;
+									const t = span <= 1e-6 ? 0 : Math.max(0, Math.min(1, (c - a.px) / span));
+									yLo = a.yLo + (b.yLo - a.yLo) * t;
+									yHi = a.yHi + (b.yHi - a.yHi) * t;
+								}
+								const topR = Math.max(pY, Math.floor(Math.min(yLo, yHi)));
+								const botR = Math.min(pY + pH - 1, Math.floor(Math.max(yLo, yHi) - 0.05));
+								for (let r = topR; r <= botR; r++) {
+									buf.setCell(c, r, " ", { bg: fillBg });
+								}
 							}
 						}
 					}
@@ -1576,12 +1612,12 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						if (px1 === undefined || px2 === undefined || py1 === undefined || py2 === undefined) continue;
 						const color = pm.strokeLiteral ?? (pm.strokeChannel && colorScale ? colorScale.apply(pm.rows[i]?.[pm.strokeChannel]) : palette.muted);
 
-						if (Math.round(py1) === Math.round(py2)) {
+						if (Math.abs(py1 - py2) < 0.08) {
 							const row = Math.round(py1);
 							const c0 = Math.max(pX, Math.round(Math.min(px1, px2)));
 							const c1 = Math.min(pX + pW - 1, Math.round(Math.max(px1, px2)));
 							for (let c = c0; c <= c1; c++) buf.setCell(c, row, "─", { fg: color, bg: bgHex });
-						} else if (Math.round(px1) === Math.round(px2)) {
+						} else if (Math.abs(px1 - px2) < 0.08) {
 							const col = Math.round(px1);
 							const r0 = Math.max(pY, Math.round(Math.min(py1, py2)));
 							const r1 = Math.min(pY + pH - 1, Math.round(Math.max(py1, py2)));
@@ -1806,6 +1842,42 @@ export const paintPlot = (buf: CellBuffer, ox: number, oy: number, opts: PlotRen
 						const ty = Math.max(pY, Math.min(pY + pH - 1, Math.round(py) + dy));
 						const color = pm.fillLiteral ?? pm.strokeLiteral ?? resolveColor(mp.color, palette) ?? palette.text;
 						buf.drawText(tx, ty, Math.max(0, pX + pW - tx), txt, { fg: color, bold: Boolean(mp.bold) });
+					}
+				}
+			}
+
+			// Paint deferred BarX labels after TickX/RuleX so labels automatically dodge vertical tick markers (`┃`/`│`)
+			for (const bl of deferredBarXLabels) {
+				const lw = visibleWidth(bl.lbl);
+				const spanHasMarker = (startX: number): number => {
+					for (let cx = startX; cx < startX + lw; cx++) {
+						const ch = buf.getCell(cx, bl.row)?.ch;
+						if (ch === "┃" || ch === "│" || ch === "┆" || ch === "●" || ch === "◆") return cx;
+					}
+					return -1;
+				};
+				if (bl.v2 >= 0) {
+					const barStart = Math.floor(Math.min(bl.px1, bl.px2));
+					const barEnd = Math.max(bl.px1, bl.px2);
+					const outX = Math.ceil(barEnd) + 1;
+					if (outX + lw <= pX + pW && spanHasMarker(outX) === -1) {
+						const curBg = buf.getCell(outX, bl.row)?.bg ?? bgHex;
+						buf.drawText(outX, bl.row, lw, bl.lbl, { fg: palette.text, bg: curBg });
+					} else {
+						// Fit cleanly inside the bar, dodging any TickX marker (`┃`) if one lands near the right tip!
+						let inX = Math.max(barStart + 1, Math.floor(barEnd) - lw - 1);
+						const hit = spanHasMarker(inX);
+						if (hit >= 0) {
+							inX = Math.max(barStart + 1, hit - lw - 1);
+						}
+						if (inX + lw <= pX + pW) {
+							buf.drawText(inX, bl.row, lw, bl.lbl, { fg: contrastTextOn(bl.color), bg: bl.color, bold: true });
+						}
+					}
+				} else {
+					const lx = Math.floor(Math.min(bl.px1, bl.px2)) - lw - 1;
+					if (lx >= pX && spanHasMarker(lx) === -1) {
+						buf.drawText(lx, bl.row, lw, bl.lbl, { fg: palette.text, bg: bgHex });
 					}
 				}
 			}

@@ -265,14 +265,15 @@ export class CellBuffer {
 		const V_FRAC: Record<string, number> = { "▁": 1 / 8, "▂": 2 / 8, "▃": 3 / 8, "▄": 4 / 8, "▅": 5 / 8, "▆": 6 / 8, "▇": 7 / 8 };
 		const H_FRAC: Record<string, number> = { "▏": 1 / 8, "▎": 2 / 8, "▍": 3 / 8, "▌": 4 / 8, "▋": 5 / 8, "▊": 6 / 8, "▉": 7 / 8 };
 
-		const rects: string[] = [];
+		const bgRects: string[] = [];
+		const fgRects: string[] = [];
 		const texts: string[] = [];
 
 		for (let y = 0; y < usedH; y++) {
 			const row = this.grid[y]!;
 			const py = pad + y * cellH;
 
-			// 1. Coalesce background fills per row
+			// 1. Coalesce background fills per row (emitted in a dedicated bottom layer so row y+1's bg NEVER paints over row y's fg overlap!)
 			let x = 0;
 			while (x < this.width) {
 				const cellBg = row[x]!.bg;
@@ -282,8 +283,8 @@ export class CellBuffer {
 				}
 				let xEnd = x + 1;
 				while (xEnd < this.width && row[xEnd]!.bg === cellBg) xEnd++;
-				rects.push(
-					`<rect x="${(pad + x * cellW).toFixed(1)}" y="${py.toFixed(1)}" width="${((xEnd - x) * cellW + 0.3).toFixed(1)}" height="${(cellH + 0.3).toFixed(1)}" fill="${cellBg}"/>`,
+				bgRects.push(
+					`<rect x="${(pad + x * cellW).toFixed(1)}" y="${py.toFixed(1)}" width="${((xEnd - x) * cellW + 0.35).toFixed(1)}" height="${(cellH + 0.5).toFixed(1)}" fill="${cellBg}"/>`,
 				);
 				x = xEnd;
 			}
@@ -304,15 +305,32 @@ export class CellBuffer {
 					while (xEnd < this.width && !row[xEnd]!.continuation && row[xEnd]!.ch === "█" && (row[xEnd]!.fg ?? defaultFg) === fg) {
 						xEnd++;
 					}
-					rects.push(
-						`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${((xEnd - x) * cellW + 0.3).toFixed(1)}" height="${(cellH + 0.3).toFixed(1)}" fill="${fg}"/>`,
+					fgRects.push(
+						`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${((xEnd - x) * cellW + 0.35).toFixed(1)}" height="${(cellH + 0.55).toFixed(1)}" fill="${fg}"/>`,
 					);
 					x = xEnd;
 					continue;
 				}
 				if (c.ch === "▀") {
-					rects.push(`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${(cellW + 0.3).toFixed(1)}" height="${(cellH / 2 + 0.2).toFixed(1)}" fill="${fg}"/>`);
-					x++;
+					let xEnd = x + 1;
+					while (xEnd < this.width && !row[xEnd]!.continuation && row[xEnd]!.ch === "▀" && (row[xEnd]!.fg ?? defaultFg) === fg) {
+						xEnd++;
+					}
+					fgRects.push(
+						`<rect x="${px.toFixed(1)}" y="${(py - 0.1).toFixed(1)}" width="${((xEnd - x) * cellW + 0.35).toFixed(1)}" height="${(cellH / 2 + 0.45).toFixed(1)}" fill="${fg}"/>`,
+					);
+					x = xEnd;
+					continue;
+				}
+				if (c.ch === "▄") {
+					let xEnd = x + 1;
+					while (xEnd < this.width && !row[xEnd]!.continuation && row[xEnd]!.ch === "▄" && (row[xEnd]!.fg ?? defaultFg) === fg) {
+						xEnd++;
+					}
+					fgRects.push(
+						`<rect x="${px.toFixed(1)}" y="${(py + cellH / 2).toFixed(1)}" width="${((xEnd - x) * cellW + 0.35).toFixed(1)}" height="${(cellH / 2 + 0.55).toFixed(1)}" fill="${fg}"/>`,
+					);
+					x = xEnd;
 					continue;
 				}
 				if (V_FRAC[c.ch] !== undefined) {
@@ -322,8 +340,8 @@ export class CellBuffer {
 						xEnd++;
 					}
 					const bh = cellH * f;
-					rects.push(
-						`<rect x="${px.toFixed(1)}" y="${(py + cellH - bh).toFixed(1)}" width="${((xEnd - x) * cellW + 0.3).toFixed(1)}" height="${(bh + 0.3).toFixed(1)}" fill="${fg}"/>`,
+					fgRects.push(
+						`<rect x="${px.toFixed(1)}" y="${(py + cellH - bh).toFixed(1)}" width="${((xEnd - x) * cellW + 0.35).toFixed(1)}" height="${(bh + 0.55).toFixed(1)}" fill="${fg}"/>`,
 					);
 					x = xEnd;
 					continue;
@@ -331,8 +349,8 @@ export class CellBuffer {
 				if (H_FRAC[c.ch] !== undefined) {
 					const f = H_FRAC[c.ch]!;
 					const bw = cellW * f;
-					rects.push(
-						`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${(bw + 0.2).toFixed(1)}" height="${(cellH + 0.3).toFixed(1)}" fill="${fg}"/>`,
+					fgRects.push(
+						`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${(bw + 0.25).toFixed(1)}" height="${(cellH + 0.55).toFixed(1)}" fill="${fg}"/>`,
 					);
 					x++;
 					continue;
@@ -345,7 +363,7 @@ export class CellBuffer {
 					}
 					const sw = c.ch === "━" ? 2.2 : 1.1;
 					const ly = py + cellH * 0.52;
-					rects.push(
+					fgRects.push(
 						`<rect x="${px.toFixed(1)}" y="${(ly - sw / 2).toFixed(1)}" width="${((xEnd - x) * cellW + 0.3).toFixed(1)}" height="${sw.toFixed(1)}" fill="${fg}"/>`,
 					);
 					x = xEnd;
@@ -354,7 +372,7 @@ export class CellBuffer {
 				if (c.ch === "│" || c.ch === "┃") {
 					const sw = c.ch === "┃" ? 2.2 : 1.1;
 					const lx = px + cellW * 0.5;
-					rects.push(
+					fgRects.push(
 						`<rect x="${(lx - sw / 2).toFixed(1)}" y="${py.toFixed(1)}" width="${sw.toFixed(1)}" height="${(cellH + 0.3).toFixed(1)}" fill="${fg}"/>`,
 					);
 					x++;
@@ -369,7 +387,7 @@ export class CellBuffer {
 					else if (c.ch === "╮") d = `M ${px.toFixed(1)} ${cy.toFixed(1)} L ${(cx - r).toFixed(1)} ${cy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${cx.toFixed(1)} ${(cy + r).toFixed(1)} L ${cx.toFixed(1)} ${(py + cellH).toFixed(1)}`;
 					else if (c.ch === "╰") d = `M ${cx.toFixed(1)} ${py.toFixed(1)} L ${cx.toFixed(1)} ${(cy - r).toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${(cx + r).toFixed(1)} ${cy.toFixed(1)} L ${(px + cellW).toFixed(1)} ${cy.toFixed(1)}`;
 					else d = `M ${cx.toFixed(1)} ${py.toFixed(1)} L ${cx.toFixed(1)} ${(cy - r).toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${(cx - r).toFixed(1)} ${cy.toFixed(1)} L ${px.toFixed(1)} ${cy.toFixed(1)}`;
-					rects.push(`<path d="${d}" fill="none" stroke="${fg}" stroke-width="1.1"/>`);
+					fgRects.push(`<path d="${d}" fill="none" stroke="${fg}" stroke-width="1.1"/>`);
 					x++;
 					continue;
 				}
@@ -387,6 +405,7 @@ export class CellBuffer {
 						next.continuation ||
 						next.ch === "█" ||
 						next.ch === "▀" ||
+						next.ch === "▄" ||
 						next.ch === "─" ||
 						next.ch === "━" ||
 						next.ch === "│" ||
@@ -435,7 +454,8 @@ export class CellBuffer {
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">`,
 			`<rect width="100%" height="100%" rx="10" fill="${bg}"/>`,
 			`<g>`,
-			...rects,
+			...bgRects,
+			...fgRects,
 			`</g>`,
 			`<g font-family="ui-monospace, 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace" font-size="${fontSize}">`,
 			...texts,
